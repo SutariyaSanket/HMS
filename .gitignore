@@ -1,0 +1,23 @@
+# Build output
+bin/
+obj/
+[Bb]in/
+[Oo]bj/
+
+# User-specific and secrets
+appsettings.Development.json
+*.user
+*.suo
+
+# macOS
+.DS_Store
+Library/
+
+# IDE
+.vs/
+.idea/
+*.swp
+
+# Test results
+TestResults/
+*.trx

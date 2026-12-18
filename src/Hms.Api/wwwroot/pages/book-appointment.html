@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Book appointment · Sanjeevani Hospital</title>
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    <div id="app-nav"></div>
+    <main id="main-content" class="page">
+        <div class="page-header">
+            <div class="page-title">
+                <h1>Book appointment</h1>
+                <p class="page-subtitle muted">Select department, doctor, date, and time slot</p>
+            </div>
+            <a class="button secondary" href="/pages/appointments.html">My appointments</a>
+        </div>
+
+        <p id="booking-message" class="state" role="status" hidden></p>
+
+        <section id="patient-picker" class="card" hidden>
+            <h2>Choose patient</h2>
+            <label for="patient-search">Search patients</label>
+            <input id="patient-search" type="search" placeholder="Search by name or phone" autocomplete="off" />
+            <p id="patient-search-message" class="state" role="status" hidden></p>
+            <div id="patient-results" class="patient-results"></div>
+            <p id="selected-patient" class="muted" role="status"></p>
+        </section>
+
+        <section id="booking-panel" class="card" hidden>
+            <form id="booking-form" novalidate>
+                <p id="self-booking-note" class="muted" hidden></p>
+
+                <label for="department">Department</label>
+                <select id="department" required>
+                    <option value="">Choose department</option>
+                </select>
+
+                <label for="doctor">Doctor</label>
+                <select id="doctor" required disabled>
+                    <option value="">Choose doctor</option>
+                </select>
+
+                <label for="appointment-date">Date</label>
+                <input id="appointment-date" type="date" required />
+
+                <p class="field-label">Available slots</p>
+                <p id="slots-message" class="state" role="status" hidden></p>
+                <div id="slots-list" class="slot-grid" role="group" aria-label="Available slots"></div>
+
+                <label for="reason">Reason</label>
+                <textarea id="reason" name="reason" rows="2" maxlength="500" required></textarea>
+
+                <p id="booking-error" class="form-error" role="alert" hidden></p>
+
+                <div class="actions-row">
+                    <button type="submit" id="confirm-booking" class="button">Confirm booking</button>
+                    <button type="button" id="refresh-slots" class="button secondary">Refresh slots</button>
+                </div>
+            </form>
+        </section>
+    </main>
+    <script src="/js/api.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/nav.js"></script>
+    <script src="/js/book-appointment.js"></script>
+</body>
+</html>

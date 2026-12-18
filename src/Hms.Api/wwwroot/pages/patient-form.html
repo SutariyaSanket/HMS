@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Patient form · Sanjeevani Hospital</title>
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    <div id="app-nav"></div>
+    <main id="main-content" class="page narrow">
+        <div class="page-header">
+            <div class="page-title">
+                <h1 id="form-title">Patient</h1>
+                <p class="page-subtitle" id="form-subtitle">Enter patient demographics and contact details.</p>
+            </div>
+        </div>
+
+        <p id="form-error" class="state" role="alert" hidden></p>
+
+        <form id="patient-form" class="card" novalidate>
+            <div class="field-row">
+                <div>
+                    <label for="fullName">Full name</label>
+                    <input id="fullName" name="fullName" type="text" required />
+                </div>
+                <div>
+                    <label for="dateOfBirth">Date of birth</label>
+                    <input id="dateOfBirth" name="dateOfBirth" type="date" required />
+                </div>
+            </div>
+
+            <div class="field-row">
+                <div>
+                    <label for="gender">Gender</label>
+                    <select id="gender" name="gender" required>
+                        <option value="">Select</option>
+                        <option value="Male">Male</option>
+                        <option value="Female">Female</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="phone">Phone</label>
+                    <input id="phone" name="phone" type="tel" required />
+                </div>
+            </div>
+
+            <label for="address">Address</label>
+            <input id="address" name="address" type="text" />
+
+            <label for="bloodGroup">Blood group (optional)</label>
+            <input id="bloodGroup" name="bloodGroup" type="text" maxlength="5" placeholder="e.g. O+" />
+
+            <fieldset>
+                <legend>Emergency contact (optional)</legend>
+
+                <div class="field-row">
+                    <div>
+                        <label for="emergencyName">Name</label>
+                        <input id="emergencyName" name="emergencyName" type="text" />
+                    </div>
+                    <div>
+                        <label for="emergencyPhone">Phone</label>
+                        <input id="emergencyPhone" name="emergencyPhone" type="tel" />
+                    </div>
+                </div>
+            </fieldset>
+
+            <div class="actions-row">
+                <button type="submit" class="button">Save patient</button>
+                <a id="form-cancel" class="button secondary" href="/pages/patients.html">Cancel</a>
+            </div>
+        </form>
+    </main>
+
+    <script src="/js/api.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/nav.js"></script>
+    <script src="/js/patients.js"></script>
+</body>
+</html>

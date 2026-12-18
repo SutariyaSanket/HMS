@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Doctor · Sanjeevani Hospital</title>
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    <div id="app-nav"></div>
+    <main id="main-content" class="page narrow">
+        <div class="page-header">
+            <div class="page-title">
+                <h1 id="doctor-form-title">New doctor</h1>
+                <p class="page-subtitle muted" id="doctor-form-subtitle">Create a doctor account and profile</p>
+            </div>
+        </div>
+
+        <p id="doctor-form-message" class="state" role="status" hidden></p>
+
+        <form id="doctor-form" class="card" hidden>
+            <div id="account-fields">
+                <h2>Login account</h2>
+                <label for="full-name">Full name</label>
+                <input id="full-name" name="fullName" maxlength="120" autocomplete="name" required />
+                <label for="email">Email</label>
+                <input id="email" name="email" type="email" maxlength="200" autocomplete="email" required />
+                <label for="password">Password</label>
+                <input id="password" name="password" type="password" minlength="8" maxlength="100" autocomplete="new-password" required />
+            </div>
+            <h2>Professional details</h2>
+            <label for="department">Department</label>
+            <select id="department" name="departmentId" required></select>
+            <label for="specialization">Specialization</label>
+            <input id="specialization" name="specialization" maxlength="120" required />
+            <label for="qualification">Qualification</label>
+            <input id="qualification" name="qualification" maxlength="200" required />
+            <label for="fee">Consultation fee</label>
+            <input id="fee" name="consultationFee" type="number" min="0" max="10000000" step="0.01" required />
+            <label for="slot-minutes">Appointment slot (minutes)</label>
+            <input id="slot-minutes" name="slotMinutes" type="number" min="10" max="120" value="30" required />
+            <fieldset>
+                <legend>Weekly availability</legend>
+                <p class="muted">Set clinic local times. Ranges on the same day cannot overlap.</p>
+                <div id="availability-rows"></div>
+                <button id="add-availability" type="button" class="button secondary">Add availability</button>
+            </fieldset>
+            <div class="actions-row">
+                <button id="doctor-submit" type="submit" class="button">Create doctor</button>
+                <a class="button secondary" href="/pages/doctors.html">Cancel</a>
+            </div>
+        </form>
+    </main>
+    <script src="/js/api.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/nav.js"></script>
+    <script src="/js/doctor-form.js"></script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Invoices · Sanjeevani Hospital</title>
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    <div id="app-nav"></div>
+    <main id="main-content" class="page">
+        <div class="page-header">
+            <div class="page-title">
+                <h1 id="invoices-title">Invoices</h1>
+                <p class="page-subtitle muted" id="invoices-subtitle"></p>
+            </div>
+            <a id="new-invoice-link" class="button" href="/pages/invoice-form.html" hidden>New invoice</a>
+        </div>
+
+        <p id="invoices-message" class="state" role="status" hidden></p>
+
+        <div class="table-container">
+            <table id="invoices-table" class="data-table" hidden>
+                <thead>
+                    <tr>
+                        <th>Patient</th>
+                        <th>Date</th>
+                        <th>Items</th>
+                        <th>Total</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="invoices-rows"></tbody>
+            </table>
+        </div>
+
+        <div id="invoices-pager" class="pager" hidden>
+            <button id="invoices-prev" type="button" class="button secondary">Previous</button>
+            <span id="invoices-summary"></span>
+            <button id="invoices-next" type="button" class="button secondary">Next</button>
+        </div>
+
+        <section id="pay-panel" class="card pay-panel" hidden>
+            <h2>Mark invoice paid</h2>
+            <p id="pay-summary" class="muted"></p>
+            <label for="payment-method">Payment method</label>
+            <select id="payment-method">
+                <option value="Cash">Cash</option>
+                <option value="Card">Card</option>
+                <option value="UPI">UPI</option>
+            </select>
+            <p id="pay-error" class="form-error" role="alert" hidden></p>
+            <div class="actions-row">
+                <button type="button" id="confirm-pay" class="button">Confirm payment</button>
+                <button type="button" id="cancel-pay" class="button secondary">Close</button>
+            </div>
+        </section>
+    </main>
+    <script src="/js/api.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/nav.js"></script>
+    <script src="/js/invoices.js"></script>
+</body>
+</html>

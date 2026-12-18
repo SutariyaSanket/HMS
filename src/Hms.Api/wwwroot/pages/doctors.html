@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Doctors · Sanjeevani Hospital</title>
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    <div id="app-nav"></div>
+    <main id="main-content" class="page">
+        <div class="page-header">
+            <div class="page-title">
+                <h1>Doctors</h1>
+            </div>
+            <a id="new-doctor" class="button" href="/pages/doctor-form.html" hidden>Add doctor</a>
+        </div>
+
+        <div class="toolbar">
+            <label for="department-filter">Department</label>
+            <select id="department-filter"><option value="">All departments</option></select>
+        </div>
+
+        <p id="doctors-message" class="state" role="status" hidden></p>
+
+        <div id="doctors-list" class="doctor-grid" hidden></div>
+
+        <p id="doctors-empty" class="empty-state" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <h3>No doctors found</h3>
+            <p>Add doctors from the admin panel or adjust your filter.</p>
+        </p>
+
+        <div id="doctors-pager" class="pager" hidden>
+            <button id="doctors-prev" type="button" class="button secondary">Previous</button>
+            <span id="doctors-summary"></span>
+            <button id="doctors-next" type="button" class="button secondary">Next</button>
+        </div>
+    </main>
+    <script src="/js/api.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/nav.js"></script>
+    <script src="/js/doctors.js"></script>
+</body>
+</html>

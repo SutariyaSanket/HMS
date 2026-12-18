@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Today's Queue · Sanjeevani Hospital</title>
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    <div id="app-nav"></div>
+    <main id="main-content" class="page">
+        <div class="page-header">
+            <div class="page-title">
+                <h1>Today's Queue</h1>
+                <p class="page-subtitle muted">Patients ordered by token. Call next, consult and complete.</p>
+            </div>
+            <div class="actions-row">
+                <button id="call-next" type="button" class="button">Call next patient</button>
+                <button id="refresh-queue" type="button" class="button secondary">Refresh</button>
+            </div>
+        </div>
+
+        <p id="queue-message" class="state" role="status" hidden></p>
+
+        <section class="card">
+            <div class="table-container">
+                <table id="queue-table" class="data-table" hidden>
+                    <thead>
+                        <tr>
+                            <th>Token</th>
+                            <th>Time</th>
+                            <th>Patient</th>
+                            <th>Reason</th>
+                            <th>Vitals</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="queue-rows"></tbody>
+                </table>
+            </div>
+            <p id="queue-empty" class="empty-state" hidden>No patients in today's queue.</p>
+        </section>
+
+        <section id="consultation-card" class="card" hidden>
+            <div class="card-header">
+                <h2>Consultation</h2>
+                <span id="consultation-summary" class="muted"></span>
+            </div>
+            <p id="vitals-summary" class="muted"></p>
+            <form id="consultation-form" novalidate>
+                <label for="chiefComplaint">Chief complaint</label>
+                <textarea id="chiefComplaint" rows="2" maxlength="2000" required></textarea>
+
+                <label for="diagnosis">Diagnosis</label>
+                <textarea id="diagnosis" rows="2" maxlength="2000" required></textarea>
+
+                <label for="advice">Advice</label>
+                <textarea id="advice" rows="2" maxlength="2000"></textarea>
+
+                <label for="followUpDate">Follow-up date</label>
+                <input id="followUpDate" type="date" />
+
+                <fieldset>
+                    <legend>Prescription</legend>
+                    <div id="prescription-rows"></div>
+                    <div class="actions-row">
+                        <button type="button" id="add-medicine" class="button secondary">Add medicine</button>
+                    </div>
+                </fieldset>
+
+                <p id="consultation-error" class="form-error" role="alert" hidden></p>
+                <p id="consultation-status" class="state" role="status" hidden></p>
+
+                <div class="actions-row">
+                    <button type="submit" id="save-consultation" class="button">Save consultation</button>
+                    <button type="button" id="complete-appointment" class="button secondary" hidden>Mark complete</button>
+                </div>
+            </form>
+        </section>
+    </main>
+    <script src="/js/api.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/nav.js"></script>
+    <script src="/js/doctor-queue.js"></script>
+</body>
+</html>

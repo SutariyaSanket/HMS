@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Prescription · Sanjeevani Hospital</title>
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    <div id="app-nav" class="no-print"></div>
+    <main id="main-content" class="page print-page">
+        <div class="page-header no-print">
+            <div class="page-title">
+                <h1>Prescription</h1>
+            </div>
+            <div class="actions-row">
+                <button id="print-button" type="button" class="button">Print</button>
+                <a id="print-back" class="button secondary" href="/pages/patient-history.html">Back to history</a>
+            </div>
+        </div>
+
+        <p id="print-message" class="state" role="status" hidden></p>
+
+        <article id="prescription-view" class="card print-card" hidden>
+            <header class="print-header">
+                <img class="print-logo" src="/img/logo.png" alt="Sanjeevani Hospital logo" />
+                <h1>Sanjeevani Hospital</h1>
+                <p class="muted">Prescription</p>
+            </header>
+
+            <dl class="detail-grid">
+                <dt>Patient</dt>
+                <dd id="print-patient"></dd>
+                <dt>Doctor</dt>
+                <dd id="print-doctor"></dd>
+                <dt>Date</dt>
+                <dd id="print-date"></dd>
+                <dt>Diagnosis</dt>
+                <dd id="print-diagnosis"></dd>
+            </dl>
+
+            <div class="table-container">
+                <table id="print-items-table" class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Medicine</th>
+                            <th>Dosage</th>
+                            <th>Frequency</th>
+                            <th>Duration</th>
+                            <th>Instructions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="print-items"></tbody>
+                </table>
+            </div>
+        </article>
+    </main>
+    <script src="/js/api.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/nav.js"></script>
+    <script src="/js/prescription-print.js"></script>
+</body>
+</html>

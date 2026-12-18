@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Today's Overview · Sanjeevani Hospital</title>
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    <div id="app-nav"></div>
+    <main id="main-content" class="page">
+        <div class="page-header">
+            <div class="page-title">
+                <h1>Today's Overview</h1>
+                <p class="page-subtitle" id="dashboard-subtitle">Hospital operations and today's schedule.</p>
+            </div>
+            <div class="page-date-wrap">
+                <div class="page-date" id="current-date" aria-live="polite"></div>
+                <span class="page-timezone" id="clinic-timezone"></span>
+            </div>
+        </div>
+
+        <p id="dashboard-message" class="state" role="status" hidden></p>
+
+        <div id="dashboard-grid" class="dashboard-grid" hidden>
+            <section class="card overview-card" id="overview-card">
+                <div class="card-header">
+                    <h2>Overview</h2>
+                </div>
+                <p id="overview-loading" class="state" data-tone="loading">Loading overview…</p>
+                <p id="overview-error" class="state" data-tone="error" role="alert" hidden></p>
+                <div id="overview-empty" class="empty-state" hidden>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M9 12h6"/></svg>
+                    <h3>No activity yet</h3>
+                    <p id="overview-empty-text">Summary metrics will appear here once data is recorded.</p>
+                </div>
+                <div id="overview-content" hidden>
+                    <div class="progress-section">
+                        <div class="progress-meta">
+                            <span class="progress-label">Today's appointments completed</span>
+                            <span class="progress-text" id="progress-text">0 / 0</span>
+                        </div>
+                        <div class="progress-bar" id="progress-bar" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100" aria-label="Today's appointments completed">
+                            <div class="progress-fill" id="progress-fill" style="width: 0%"></div>
+                        </div>
+                    </div>
+                    <div class="stat-tiles" id="stat-tiles"></div>
+                </div>
+            </section>
+
+            <section class="card donut-card" id="donut-card" hidden>
+                <div class="card-header">
+                    <h2>Appointments by Status</h2>
+                </div>
+                <p id="donut-loading" class="state" data-tone="loading">Loading status breakdown…</p>
+                <p id="donut-error" class="state" data-tone="error" role="alert" hidden></p>
+                <div id="donut-empty" class="empty-state" hidden>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg>
+                    <h3>No appointment data</h3>
+                    <p>Status counts will appear once appointments are booked.</p>
+                </div>
+                <div class="donut-body" id="donut-body" hidden>
+                    <div class="donut-wrapper">
+                        <svg class="donut-svg" viewBox="0 0 200 200" role="img" aria-labelledby="donut-title">
+                            <title id="donut-title">Appointments by status</title>
+                            <circle class="donut-bg" cx="100" cy="100" r="76" />
+                            <circle class="donut-segment completed" id="donut-completed" cx="100" cy="100" r="76" stroke-dasharray="0 477.52" stroke-dashoffset="0" />
+                            <circle class="donut-segment scheduled" id="donut-scheduled" cx="100" cy="100" r="76" stroke-dasharray="0 477.52" stroke-dashoffset="0" />
+                            <circle class="donut-segment noshow" id="donut-noshow" cx="100" cy="100" r="76" stroke-dasharray="0 477.52" stroke-dashoffset="0" />
+                            <circle class="donut-segment cancelled" id="donut-cancelled" cx="100" cy="100" r="76" stroke-dasharray="0 477.52" stroke-dashoffset="0" />
+                        </svg>
+                        <div class="donut-center">
+                            <span class="donut-total" id="donut-total">0</span>
+                            <span class="donut-label">Total</span>
+                        </div>
+                    </div>
+                    <div class="donut-legend" id="donut-legend" role="list" aria-label="Status legend"></div>
+                </div>
+            </section>
+
+            <section class="card doctors-list-card" id="doctors-card" hidden>
+                <div class="card-header">
+                    <h2>Doctors</h2>
+                    <span class="count-badge" id="doctors-count" aria-live="polite">0</span>
+                </div>
+                <p id="doctors-loading" class="state" data-tone="loading">Loading doctors…</p>
+                <p id="doctors-error" class="state" data-tone="error" role="alert" hidden></p>
+                <div id="doctors-empty" class="empty-state" hidden>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+                    <h3>No doctors yet</h3>
+                    <p>Add doctors from the Doctors page to see them here.</p>
+                </div>
+                <div class="doctors-list" id="doctors-list" role="list" aria-label="Doctors" hidden></div>
+            </section>
+
+            <section class="card appointments-card" id="appointments-card">
+                <div class="card-header">
+                    <h2>Today's Appointments</h2>
+                    <span class="count-badge" id="appointments-count" aria-live="polite">0</span>
+                </div>
+                <p id="appointments-loading" class="state" data-tone="loading">Loading today's appointments…</p>
+                <p id="appointments-error" class="state" data-tone="error" role="alert" hidden></p>
+                <div id="appointments-empty" class="empty-state" hidden>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                    <h3>No appointments today</h3>
+                    <p>All clear for today. Scheduled visits will appear here.</p>
+                </div>
+                <div class="appointments-list" id="appointments-list" role="list" aria-label="Today's appointments" hidden></div>
+            </section>
+        </div>
+    </main>
+    <script src="/js/api.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/nav.js"></script>
+    <script src="/js/dashboard.js"></script>
+</body>
+</html>

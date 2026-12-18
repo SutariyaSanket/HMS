@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sign in · Sanjeevani Hospital</title>
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body class="auth-body">
+    <main class="auth-card">
+        <img class="auth-logo" src="/img/logo.png" alt="Sanjeevani Hospital logo" />
+        <h1>Sanjeevani Hospital</h1>
+        <p class="page-subtitle auth-subtitle">Sign in to continue.</p>
+
+        <form id="login-form" novalidate>
+            <label for="email">Email</label>
+            <input id="email" name="email" type="email" autocomplete="username" required />
+
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" required />
+
+            <p id="form-error" class="form-error" role="alert" hidden></p>
+
+            <button type="submit" class="button auth-submit">Sign in</button>
+        </form>
+
+        <p class="muted auth-footer">
+            No account yet? <a href="/pages/register.html">Register as a patient</a>.
+        </p>
+    </main>
+
+    <script src="/js/api.js"></script>
+    <script src="/js/auth.js"></script>
+</body>
+</html>

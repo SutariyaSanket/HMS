@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reception Desk · Sanjeevani Hospital</title>
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    <div id="app-nav"></div>
+    <main id="main-content" class="page">
+        <div class="page-header">
+            <div class="page-title">
+                <h1>Reception Desk</h1>
+                <p class="page-subtitle muted">Register patients, book appointments, issue walk-in tokens, check in and collect payment.</p>
+            </div>
+            <button id="refresh-desk" type="button" class="button secondary">Refresh</button>
+        </div>
+
+        <section class="card">
+            <h2>1. Find or register patient</h2>
+            <div class="toolbar">
+                <label class="sr-only" for="patient-search">Search patient</label>
+                <input id="patient-search" type="search" placeholder="Search by name, phone or UHID" />
+            </div>
+            <p id="patient-search-message" class="state" role="status" hidden></p>
+            <div id="patient-results" class="patient-results"></div>
+            <p id="selected-patient" class="muted" role="status">No patient selected.</p>
+
+            <details id="register-details">
+                <summary class="button secondary">Register new patient</summary>
+                <form id="register-form" class="card-inner" novalidate>
+                    <div class="field-row">
+                        <div>
+                            <label for="reg-fullName">Full name</label>
+                            <input id="reg-fullName" name="fullName" type="text" required maxlength="120" />
+                        </div>
+                        <div>
+                            <label for="reg-dob">Date of birth</label>
+                            <input id="reg-dob" name="dateOfBirth" type="date" required />
+                        </div>
+                    </div>
+                    <div class="field-row">
+                        <div>
+                            <label for="reg-gender">Gender</label>
+                            <select id="reg-gender" name="gender" required>
+                                <option value="">Select</option>
+                                <option value="Male">Male</option>
+                                <option value="Female">Female</option>
+                                <option value="Other">Other</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="reg-phone">Phone</label>
+                            <input id="reg-phone" name="phone" type="tel" required placeholder="+91 or 10 digits" />
+                        </div>
+                    </div>
+                    <p id="duplicate-phone-warning" class="form-error" role="alert" hidden></p>
+                    <label for="reg-address">Address</label>
+                    <input id="reg-address" name="address" type="text" maxlength="300" />
+                    <div class="field-row">
+                        <div>
+                            <label for="reg-bloodGroup">Blood group</label>
+                            <select id="reg-bloodGroup" name="bloodGroup">
+                                <option value="">Unknown</option>
+                                <option>A+</option><option>A-</option><option>B+</option><option>B-</option>
+                                <option>AB+</option><option>AB-</option><option>O+</option><option>O-</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="reg-allergies">Allergies</label>
+                            <input id="reg-allergies" name="allergies" type="text" maxlength="200" placeholder="None known" />
+                        </div>
+                    </div>
+                    <div class="field-row">
+                        <div>
+                            <label for="reg-emergencyName">Emergency contact name</label>
+                            <input id="reg-emergencyName" name="emergencyName" type="text" maxlength="120" />
+                        </div>
+                        <div>
+                            <label for="reg-emergencyPhone">Emergency contact phone</label>
+                            <input id="reg-emergencyPhone" name="emergencyPhone" type="tel" />
+                        </div>
+                    </div>
+                    <p id="register-error" class="form-error" role="alert" hidden></p>
+                    <div class="actions-row">
+                        <button type="submit" class="button">Register patient</button>
+                    </div>
+                </form>
+            </details>
+        </section>
+
+        <section class="section-grid">
+            <div class="card">
+                <h2>2. Book appointment</h2>
+                <form id="book-form" novalidate>
+                    <label for="book-department">Department</label>
+                    <select id="book-department" required><option value="">Choose department</option></select>
+                    <label for="book-doctor">Doctor</label>
+                    <select id="book-doctor" required disabled><option value="">Choose doctor</option></select>
+                    <label for="book-date">Date</label>
+                    <input id="book-date" type="date" required />
+                    <p id="slot-message" class="state" role="status" hidden></p>
+                    <div id="slot-list" class="slot-grid" role="group" aria-label="Slots"></div>
+                    <label for="book-reason">Reason</label>
+                    <textarea id="book-reason" rows="2" maxlength="500" required></textarea>
+                    <p id="book-error" class="form-error" role="alert" hidden></p>
+                    <div class="actions-row">
+                        <button type="submit" id="book-submit" class="button">Confirm booking</button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="card">
+                <h2>3. Walk-in token</h2>
+                <p class="muted">Walk-in registration gets the next token for the selected doctor.</p>
+                <form id="walkin-form" novalidate>
+                    <label for="walkin-doctor">Doctor</label>
+                    <select id="walkin-doctor" required><option value="">Choose doctor</option></select>
+                    <label for="walkin-reason">Reason / complaint</label>
+                    <input id="walkin-reason" type="text" maxlength="500" required />
+                    <p id="walkin-error" class="form-error" role="alert" hidden></p>
+                    <div class="actions-row">
+                        <button type="submit" id="walkin-submit" class="button">Issue walk-in token</button>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <section class="card">
+            <div class="card-header">
+                <h2>Today's appointments</h2>
+                <button id="load-today" type="button" class="button secondary">Refresh list</button>
+            </div>
+            <p id="today-message" class="state" role="status" hidden></p>
+            <div class="table-container">
+                <table id="today-table" class="data-table" hidden>
+                    <thead>
+                        <tr>
+                            <th>Token</th>
+                            <th>Time</th>
+                            <th>Patient</th>
+                            <th>Doctor</th>
+                            <th>Status</th>
+                            <th>Payment</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="today-rows"></tbody>
+                </table>
+            </div>
+            <p id="today-empty" class="empty-state" hidden>No appointments for today yet.</p>
+        </section>
+
+        <section id="token-slip" class="card print-area" hidden>
+            <h2>Sanjeevani Hospital, Ahmedabad</h2>
+            <p class="muted">Ahmedabad, Gujarat · Token Slip</p>
+            <p><strong>Token:</strong> <span id="slip-token"></span></p>
+            <p><strong>Patient:</strong> <span id="slip-patient"></span></p>
+            <p><strong>Doctor:</strong> <span id="slip-doctor"></span></p>
+            <p><strong>Date:</strong> <span id="slip-date"></span></p>
+            <p><strong>Time:</strong> <span id="slip-time"></span></p>
+            <p><strong>Type:</strong> <span id="slip-type"></span></p>
+            <div class="actions-row no-print">
+                <button id="print-slip" type="button" class="button">Print token slip</button>
+                <button id="close-slip" type="button" class="button secondary">Close</button>
+            </div>
+        </section>
+    </main>
+    <script src="/js/api.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/nav.js"></script>
+    <script src="/js/reception.js"></script>
+</body>
+</html>

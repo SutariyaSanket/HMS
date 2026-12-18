@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>New invoice · Sanjeevani Hospital</title>
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    <div id="app-nav"></div>
+    <main id="main-content" class="page">
+        <div class="page-header">
+            <div class="page-title">
+                <h1>New invoice</h1>
+                <p class="page-subtitle muted">Create a new invoice for a patient</p>
+            </div>
+            <a class="button secondary" href="/pages/invoices.html">Back to invoices</a>
+        </div>
+
+        <p id="invoice-form-message" class="state" role="status" hidden></p>
+
+        <section id="appointment-summary" class="card" hidden>
+            <h2 id="appointment-patient"></h2>
+            <p id="appointment-details" class="muted"></p>
+        </section>
+
+        <section id="patient-picker" class="card" hidden>
+            <h2>Choose patient</h2>
+            <label for="patient-search">Search patients</label>
+            <input id="patient-search" type="search" placeholder="Search by name or phone" autocomplete="off" />
+            <p id="patient-search-message" class="state" role="status" hidden></p>
+            <div id="patient-results" class="patient-results"></div>
+            <p id="selected-patient" class="muted" role="status"></p>
+        </section>
+
+        <form id="invoice-form" novalidate hidden>
+            <fieldset>
+                <legend>Line items</legend>
+                <div id="invoice-items"></div>
+                <div class="actions-row">
+                    <button type="button" id="add-item" class="button secondary">Add item</button>
+                </div>
+            </fieldset>
+
+            <label for="tax-percent">Tax percent (%)</label>
+            <input id="tax-percent" type="number" min="0" max="100" step="0.01" value="0" />
+
+            <p class="muted">Subtotal, tax, and total are calculated by the server when you save.</p>
+
+            <p id="invoice-error" class="form-error" role="alert" hidden></p>
+
+            <div class="actions-row">
+                <button type="submit" id="save-invoice" class="button">Create invoice</button>
+                <a class="button secondary" href="/pages/invoices.html">Cancel</a>
+            </div>
+        </form>
+    </main>
+    <script src="/js/api.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/nav.js"></script>
+    <script src="/js/invoice-form.js"></script>
+</body>
+</html>

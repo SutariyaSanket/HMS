@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Patients · Sanjeevani Hospital</title>
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    <div id="app-nav"></div>
+    <main id="main-content" class="page">
+        <div class="page-header">
+            <div class="page-title">
+                <h1>Patients</h1>
+                <p class="page-subtitle">Search, view, and manage registered patients.</p>
+            </div>
+            <a id="new-patient-button" class="button" href="/pages/patient-form.html" hidden>New patient</a>
+        </div>
+
+        <div class="toolbar search-input">
+            <label class="sr-only" for="patient-search">Search patients</label>
+            <input id="patient-search" type="search" placeholder="Search by name or phone" />
+        </div>
+
+        <p id="list-message" class="state" role="status" hidden></p>
+
+        <div class="table-container">
+            <table id="patients-table" class="data-table" hidden>
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Phone</th>
+                        <th>Date of birth</th>
+                        <th>Gender</th>
+                        <th>Blood group</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="patients-rows"></tbody>
+            </table>
+        </div>
+
+        <div id="list-pager" class="pager" hidden>
+            <button id="pager-prev" type="button" class="button secondary">Previous</button>
+            <span id="pager-summary"></span>
+            <button id="pager-next" type="button" class="button secondary">Next</button>
+        </div>
+    </main>
+
+    <script src="/js/api.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/nav.js"></script>
+    <script src="/js/patients.js"></script>
+</body>
+</html>

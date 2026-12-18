@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Schedules &amp; Holidays · Sanjeevani Hospital</title>
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    <div id="app-nav"></div>
+    <main id="main-content" class="page">
+        <div class="page-header">
+            <div class="page-title">
+                <h1>Schedules &amp; Holidays</h1>
+                <p class="page-subtitle muted">Weekly doctor sessions and clinic holiday calendar.</p>
+            </div>
+        </div>
+
+        <section class="card">
+            <h2>Doctor weekly schedule</h2>
+            <div class="toolbar">
+                <label for="schedule-doctor">Doctor</label>
+                <select id="schedule-doctor"><option value="">Choose doctor</option></select>
+                <button id="load-schedule" type="button" class="button secondary">Load schedule</button>
+            </div>
+            <p id="schedule-message" class="state" role="status" hidden></p>
+            <form id="schedule-form" novalidate hidden>
+                <div id="schedule-days"></div>
+                <p id="schedule-error" class="form-error" role="alert" hidden></p>
+                <div class="actions-row">
+                    <button type="submit" id="save-schedule" class="button">Save schedule</button>
+                </div>
+            </form>
+        </section>
+
+        <section class="card">
+            <h2>Holidays</h2>
+            <p class="muted">Elective OPD is blocked on holidays. Emergency is never blocked.</p>
+            <form id="holiday-form" class="card-inner" novalidate>
+                <div class="field-row">
+                    <div>
+                        <label for="holiday-date">Date</label>
+                        <input id="holiday-date" type="date" required />
+                    </div>
+                    <div>
+                        <label for="holiday-name">Name</label>
+                        <input id="holiday-name" type="text" maxlength="120" required />
+                    </div>
+                </div>
+                <label class="checkbox-label"><input id="holiday-recurring" type="checkbox" checked /> Repeats every year</label>
+                <p id="holiday-error" class="form-error" role="alert" hidden></p>
+                <div class="actions-row">
+                    <button type="submit" class="button">Add holiday</button>
+                </div>
+            </form>
+            <p id="holiday-message" class="state" role="status" hidden></p>
+            <div class="table-container">
+                <table id="holiday-table" class="data-table" hidden>
+                    <thead>
+                        <tr><th>Date</th><th>Name</th><th>Applies to</th><th>Recurring</th><th>Actions</th></tr>
+                    </thead>
+                    <tbody id="holiday-rows"></tbody>
+                </table>
+            </div>
+            <p id="holiday-empty" class="empty-state" hidden>No holidays configured.</p>
+        </section>
+    </main>
+    <script src="/js/api.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/nav.js"></script>
+    <script src="/js/admin-scheduling.js"></script>
+</body>
+</html>

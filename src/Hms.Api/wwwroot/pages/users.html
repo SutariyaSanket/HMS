@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Users · Sanjeevani Hospital</title>
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    <div id="app-nav"></div>
+    <main id="main-content" class="page">
+        <div class="page-header">
+            <div class="page-title">
+                <h1>User Management</h1>
+                <p class="page-subtitle muted">Staff logins and access roles.</p>
+            </div>
+        </div>
+
+        <section class="card">
+            <h2>Create user</h2>
+            <form id="user-form" novalidate>
+                <div class="field-row">
+                    <div>
+                        <label for="user-name">Full name</label>
+                        <input id="user-name" type="text" required maxlength="120" />
+                    </div>
+                    <div>
+                        <label for="user-email">Email</label>
+                        <input id="user-email" type="email" required maxlength="200" />
+                    </div>
+                </div>
+                <div class="field-row">
+                    <div>
+                        <label for="user-role">Role</label>
+                        <select id="user-role" required>
+                            <option value="Receptionist">Receptionist</option>
+                            <option value="Nurse">Nurse</option>
+                            <option value="Admin">Admin</option>
+                            <option value="Pharmacist">Pharmacist</option>
+                            <option value="LabTechnician">Lab Technician</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="user-password">Password (min 8 chars)</label>
+                        <input id="user-password" type="password" required minlength="8" autocomplete="new-password" />
+                    </div>
+                </div>
+                <p id="user-error" class="form-error" role="alert" hidden></p>
+                <div class="actions-row">
+                    <button type="submit" class="button">Create user</button>
+                </div>
+            </form>
+        </section>
+
+        <section class="card">
+            <div class="card-header">
+                <h2>All users</h2>
+                <div class="toolbar">
+                    <label class="sr-only" for="user-search">Search users</label>
+                    <input id="user-search" type="search" placeholder="Search name or email" />
+                </div>
+            </div>
+            <p id="users-message" class="state" role="status" hidden></p>
+            <div class="table-container">
+                <table id="users-table" class="data-table" hidden>
+                    <thead>
+                        <tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Actions</th></tr>
+                    </thead>
+                    <tbody id="users-rows"></tbody>
+                </table>
+            </div>
+            <p id="users-empty" class="empty-state" hidden>No users found.</p>
+        </section>
+    </main>
+    <script src="/js/api.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/nav.js"></script>
+    <script src="/js/users.js"></script>
+</body>
+</html>

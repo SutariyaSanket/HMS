@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Invoice · Sanjeevani Hospital</title>
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    <div id="app-nav" class="no-print"></div>
+    <main id="main-content" class="page print-page">
+        <div class="page-header no-print">
+            <div class="page-title">
+                <h1>Invoice</h1>
+            </div>
+            <div class="actions-row">
+                <button id="print-button" type="button" class="button">Print</button>
+                <a id="print-back" class="button secondary" href="/pages/invoices.html">Back to invoices</a>
+            </div>
+        </div>
+
+        <p id="print-message" class="state no-print" role="status" hidden></p>
+
+        <article id="invoice-view" class="card print-card" hidden>
+            <header class="print-header">
+                <img class="print-logo" src="/img/logo.png" alt="Sanjeevani Hospital logo" />
+                <h1>Sanjeevani Hospital</h1>
+                <p class="muted">Invoice</p>
+            </header>
+
+            <dl class="detail-grid">
+                <dt>Invoice</dt>
+                <dd id="print-invoice-id"></dd>
+                <dt>Patient</dt>
+                <dd id="print-patient"></dd>
+                <dt>Appointment</dt>
+                <dd id="print-appointment"></dd>
+                <dt>Status</dt>
+                <dd id="print-status"></dd>
+                <dt>Date</dt>
+                <dd id="print-date"></dd>
+                <dt>Payment method</dt>
+                <dd id="print-payment-method"></dd>
+                <dt>Paid at</dt>
+                <dd id="print-paid-at"></dd>
+            </dl>
+
+            <div class="table-container">
+                <table id="print-items-table" class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Description</th>
+                            <th>Quantity</th>
+                            <th>Unit price</th>
+                            <th>Line total</th>
+                        </tr>
+                    </thead>
+                    <tbody id="print-items"></tbody>
+                </table>
+            </div>
+
+            <dl class="invoice-totals">
+                <dt>Subtotal</dt>
+                <dd id="print-subtotal"></dd>
+                <dt>Tax</dt>
+                <dd id="print-tax"></dd>
+                <dt class="invoice-total-label">Total</dt>
+                <dd id="print-total" class="invoice-total-value"></dd>
+            </dl>
+        </article>
+    </main>
+    <script src="/js/api.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/nav.js"></script>
+    <script src="/js/invoice-print.js"></script>
+</body>
+</html>

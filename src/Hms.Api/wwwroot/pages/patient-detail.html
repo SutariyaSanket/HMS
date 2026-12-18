@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Patient · Sanjeevani Hospital</title>
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    <div id="app-nav"></div>
+    <main id="main-content" class="page narrow">
+        <div class="page-header">
+            <div class="page-title">
+                <h1 id="detail-title">Patient profile</h1>
+                <p class="page-subtitle" id="detail-subtitle">Demographics, contact, and emergency details.</p>
+            </div>
+        </div>
+
+        <p id="detail-message" class="state" role="status" hidden></p>
+
+        <section id="patient-detail" class="card" hidden>
+            <dl class="detail-grid">
+                <dt>Name</dt>
+                <dd id="detail-name"></dd>
+
+                <dt>Linked account</dt>
+                <dd id="detail-userId"></dd>
+
+                <dt>Date of birth</dt>
+                <dd id="detail-dob"></dd>
+
+                <dt>Gender</dt>
+                <dd id="detail-gender"></dd>
+
+                <dt>Phone</dt>
+                <dd id="detail-phone"></dd>
+
+                <dt>Address</dt>
+                <dd id="detail-address"></dd>
+
+                <dt>Blood group</dt>
+                <dd id="detail-bloodGroup"></dd>
+
+                <dt>Emergency contact</dt>
+                <dd id="detail-emergencyContact"></dd>
+            </dl>
+
+            <div id="detail-actions" class="actions-row"></div>
+        </section>
+    </main>
+
+    <script src="/js/api.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/nav.js"></script>
+    <script src="/js/patients.js"></script>
+</body>
+</html>

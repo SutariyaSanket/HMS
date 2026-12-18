@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Departments · Sanjeevani Hospital</title>
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    <div id="app-nav"></div>
+    <main id="main-content" class="page">
+        <div class="page-header">
+            <div class="page-title">
+                <h1>Departments</h1>
+                <p class="page-subtitle muted">Manage hospital departments</p>
+            </div>
+        </div>
+
+        <p id="departments-message" class="state" role="status" hidden></p>
+
+        <div id="departments-panel">
+            <section class="card">
+                <h2 id="department-form-title">New department</h2>
+
+                <form id="department-form" novalidate>
+                    <label for="department-name">Name</label>
+                    <input id="department-name" name="name" type="text" maxlength="120" required />
+
+                    <label for="department-description">Description</label>
+                    <input id="department-description" name="description" type="text" maxlength="500" />
+
+                    <div class="actions-row">
+                        <button type="submit" class="button">Save department</button>
+                        <button id="department-cancel" type="button" class="button secondary" hidden>Cancel</button>
+                    </div>
+                </form>
+            </section>
+
+            <div class="toolbar search-input">
+                <label class="sr-only" for="department-search">Search departments</label>
+                <input id="department-search" type="search" placeholder="Search by name or description" />
+            </div>
+
+            <div class="table-container">
+                <table id="departments-table" class="data-table" hidden>
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Description</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="departments-rows"></tbody>
+                </table>
+            </div>
+
+            <div id="departments-pager" class="pager" hidden>
+                <button id="departments-prev" type="button" class="button secondary">Previous</button>
+                <span id="departments-summary"></span>
+                <button id="departments-next" type="button" class="button secondary">Next</button>
+            </div>
+        </div>
+    </main>
+
+    <script src="/js/api.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/nav.js"></script>
+    <script src="/js/departments.js"></script>
+</body>
+</html>
