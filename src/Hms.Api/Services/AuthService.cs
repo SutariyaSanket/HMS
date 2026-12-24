@@ -72,10 +72,10 @@ public class AuthService
         return BuildResponse(user);
     }
 
-    public async Task<(User? User, string? ErrorMessage)> AuthenticateForPortalAsync(
+    public async Task<(User? User, string? ErrorMessage)> AuthenticateForLoginPageAsync(
         string email,
         string password,
-        string expectedRole)
+        bool isStaffPage)
     {
         var user = await _userService.FindByEmailAsync(email);
 
@@ -89,13 +89,25 @@ public class AuthService
             return (null, "Account disabled");
         }
 
-        if (!string.Equals(user.Role, expectedRole, StringComparison.OrdinalIgnoreCase))
+        if (isStaffPage)
         {
-            return (null, $"This login is for {expectedRole} only");
+            if (!IsStaffPortalRole(user.Role))
+            {
+                return user.Role == Roles.Patient
+                    ? (null, "Please use Patient login.")
+                    : (null, "Invalid email or password");
+            }
+        }
+        else if (user.Role != Roles.Patient)
+        {
+            return (null, "Please use Admin login.");
         }
 
         return (user, null);
     }
+
+    private static bool IsStaffPortalRole(string role) =>
+        role == Roles.Admin || role == Roles.Doctor || role == Roles.Receptionist;
 
     private AuthResponse BuildResponse(User user) => new()
     {

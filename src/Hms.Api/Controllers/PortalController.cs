@@ -11,50 +11,25 @@ namespace Hms.Api.Controllers;
 
 public class PortalController : Controller
 {
-    private sealed record PortalDefinition(
-        string Slug,
-        string Role,
+    private sealed record LoginPageDefinition(
+        bool IsStaffPage,
         string Title,
-        string Icon,
-        string Accent,
-        string DashboardPath,
+        string FormAction,
         bool ShowRegisterLink);
 
-    private static readonly Dictionary<string, PortalDefinition> Portals =
+    private static readonly Dictionary<string, LoginPageDefinition> LoginPages =
         new(StringComparer.OrdinalIgnoreCase)
         {
-            ["admin"] = new(
-                "admin",
-                Roles.Admin,
-                "Admin Login",
-                "shield",
-                "#1b361e",
-                "/admin/dashboard",
-                false),
-            ["doctor"] = new(
-                "doctor",
-                Roles.Doctor,
-                "Doctor Login",
-                "doctor",
-                "#2f6dc0",
-                "/doctor/dashboard",
-                false),
-            ["reception"] = new(
-                "reception",
-                Roles.Receptionist,
-                "Receptionist Login",
-                "reception",
-                "#b36b00",
-                "/reception/dashboard",
-                false),
             ["patient"] = new(
-                "patient",
-                Roles.Patient,
+                false,
                 "Patient Login",
-                "patient",
-                "#56703a",
-                "/patient/dashboard",
-                true)
+                "/auth/login/patient",
+                true),
+            ["admin"] = new(
+                true,
+                "Admin Login",
+                "/auth/login/admin",
+                false)
         };
 
     private readonly AuthService _authService;
@@ -64,34 +39,42 @@ public class PortalController : Controller
         _authService = authService;
     }
 
-    [HttpGet("/{portal}/login")]
-    public IActionResult Login(string portal)
+    [HttpGet("/patient/login")]
+    public IActionResult PatientLogin()
     {
-        if (!Portals.TryGetValue(portal, out var definition))
-        {
-            return NotFound();
-        }
-
-        return View("Login", BuildLoginModel(definition));
+        return LoginPage("patient");
     }
 
-    [HttpPost("/auth/login/{portal}")]
+    [HttpGet("/admin/login")]
+    public IActionResult AdminLogin()
+    {
+        return LoginPage("admin");
+    }
+
+    [HttpGet("/doctor/login")]
+    [HttpGet("/reception/login")]
+    public IActionResult LegacyStaffLogin()
+    {
+        return Redirect("/admin/login");
+    }
+
+    [HttpPost("/auth/login/{page}")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> LoginAsync(
-        string portal,
+        string page,
         [FromForm] string? email,
         [FromForm] string? password)
     {
-        if (!Portals.TryGetValue(portal, out var definition))
+        if (!LoginPages.TryGetValue(page, out var definition))
         {
             return NotFound();
         }
 
         var normalizedEmail = email?.Trim() ?? string.Empty;
-        var (user, errorMessage) = await _authService.AuthenticateForPortalAsync(
+        var (user, errorMessage) = await _authService.AuthenticateForLoginPageAsync(
             normalizedEmail,
             password ?? string.Empty,
-            definition.Role);
+            definition.IsStaffPage);
 
         if (user is null)
         {
@@ -122,7 +105,7 @@ public class PortalController : Controller
                 ExpiresUtc = DateTimeOffset.UtcNow.AddHours(8)
             });
 
-        return LocalRedirect(definition.DashboardPath);
+        return LocalRedirect(DashboardPathForRole(user.Role));
     }
 
     [HttpPost("/auth/logout")]
@@ -167,6 +150,21 @@ public class PortalController : Controller
         return DashboardView(Roles.Patient);
     }
 
+    private IActionResult LoginPage(string page)
+    {
+        if (!LoginPages.TryGetValue(page, out var definition))
+        {
+            return NotFound();
+        }
+
+        if (User.Identity?.IsAuthenticated == true)
+        {
+            return LocalRedirect(DashboardPathForRole(User.FindFirstValue(ClaimTypes.Role)));
+        }
+
+        return View("Login", BuildLoginModel(definition));
+    }
+
     private IActionResult DashboardView(string role)
     {
         var model = new PortalDashboardViewModel
@@ -178,14 +176,21 @@ public class PortalController : Controller
         return View("Dashboard", model);
     }
 
-    private static RoleLoginViewModel BuildLoginModel(PortalDefinition definition) => new()
+    private static RoleLoginViewModel BuildLoginModel(LoginPageDefinition definition) => new()
     {
-        Role = definition.Role,
         Title = definition.Title,
-        Subtitle = "Enter your credentials to continue.",
-        Icon = definition.Icon,
-        Accent = definition.Accent,
-        FormAction = $"/auth/login/{definition.Slug}",
+        Subtitle = "Sign in to your hospital workspace.",
+        ActiveTab = definition.IsStaffPage ? "Admin" : "Patient",
+        FormAction = definition.FormAction,
         ShowRegisterLink = definition.ShowRegisterLink
+    };
+
+    private static string DashboardPathForRole(string? role) => role switch
+    {
+        Roles.Admin => "/admin/dashboard",
+        Roles.Doctor => "/doctor/dashboard",
+        Roles.Receptionist => "/reception/dashboard",
+        Roles.Patient => "/patient/dashboard",
+        _ => "/"
     };
 }

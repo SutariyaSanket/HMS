@@ -224,7 +224,7 @@
 
 .portal-grid {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 1rem;
 }
 
@@ -263,26 +263,12 @@
     stroke-linejoin: round;
 }
 
-.home-portals .portal-admin {
-    background: #1b361e;
-}
-
-.home-portals .portal-doctor {
-    background: #2f6dc0;
-}
-
-.home-portals .portal-reception {
-    background: #b36b00;
-}
-
 .home-portals .portal-patient {
-    background: #56703a;
+    background: #2f7f86;
 }
 
-@media (max-width: 900px) {
-    .portal-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
+.home-portals .portal-staff {
+    background: #0b2d4d;
 }
 
 @media (max-width: 520px) {

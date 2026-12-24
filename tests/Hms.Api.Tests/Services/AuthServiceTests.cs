@@ -41,60 +41,75 @@ public class AuthServiceTests
     }
 
     [Fact]
-    public async Task AuthenticateForPortalAsync_ReturnsInvalidCredentials_WhenPasswordWrong()
+    public async Task AuthenticateForLoginPageAsync_ReturnsInvalidCredentials_WhenPasswordWrong()
     {
         var service = CreateService();
         await _userService.CreateAsync("admin@hms.com", "Admin@123", "Rajesh Mehta", Roles.Admin);
 
-        var (user, error) = await service.AuthenticateForPortalAsync(
+        var (user, error) = await service.AuthenticateForLoginPageAsync(
             "admin@hms.com",
             "Wrong123",
-            Roles.Admin);
+            isStaffPage: true);
 
         Assert.Null(user);
         Assert.Equal("Invalid email or password", error);
     }
 
     [Fact]
-    public async Task AuthenticateForPortalAsync_ReturnsDisabled_WhenUserInactive()
+    public async Task AuthenticateForLoginPageAsync_ReturnsDisabled_WhenUserInactive()
     {
         var service = CreateService();
         await _userService.CreateAsync("admin@hms.com", "Admin@123", "Rajesh Mehta", Roles.Admin, isActive: false);
 
-        var (user, error) = await service.AuthenticateForPortalAsync(
+        var (user, error) = await service.AuthenticateForLoginPageAsync(
             "admin@hms.com",
             "Admin@123",
-            Roles.Admin);
+            isStaffPage: true);
 
         Assert.Null(user);
         Assert.Equal("Account disabled", error);
     }
 
     [Fact]
-    public async Task AuthenticateForPortalAsync_ReturnsRoleMessage_WhenWrongPortal()
+    public async Task AuthenticateForLoginPageAsync_RejectsPatientOnStaffPage()
+    {
+        var service = CreateService();
+        await _userService.CreateAsync("patient@hms.com", "Patient@123", "Rohan Desai", Roles.Patient);
+
+        var (user, error) = await service.AuthenticateForLoginPageAsync(
+            "patient@hms.com",
+            "Patient@123",
+            isStaffPage: true);
+
+        Assert.Null(user);
+        Assert.Equal("Please use Patient login.", error);
+    }
+
+    [Fact]
+    public async Task AuthenticateForLoginPageAsync_RejectsStaffOnPatientPage()
     {
         var service = CreateService();
         await _userService.CreateAsync("admin@hms.com", "Admin@123", "Rajesh Mehta", Roles.Admin);
 
-        var (user, error) = await service.AuthenticateForPortalAsync(
+        var (user, error) = await service.AuthenticateForLoginPageAsync(
             "admin@hms.com",
             "Admin@123",
-            Roles.Doctor);
+            isStaffPage: false);
 
         Assert.Null(user);
-        Assert.Equal("This login is for Doctor only", error);
+        Assert.Equal("Please use Admin login.", error);
     }
 
     [Fact]
-    public async Task AuthenticateForPortalAsync_ReturnsUser_WhenCredentialsMatchRole()
+    public async Task AuthenticateForLoginPageAsync_ReturnsUser_WhenCredentialsMatchPage()
     {
         var service = CreateService();
         var created = await _userService.CreateAsync("doctor@hms.com", "Doctor@123", "Dr. Priya Sharma", Roles.Doctor);
 
-        var (user, error) = await service.AuthenticateForPortalAsync(
+        var (user, error) = await service.AuthenticateForLoginPageAsync(
             "doctor@hms.com",
             "Doctor@123",
-            Roles.Doctor);
+            isStaffPage: true);
 
         Assert.NotNull(user);
         Assert.Equal(created.Id, user!.Id);
