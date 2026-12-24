@@ -23,6 +23,18 @@
                 <figure class="login-slide" data-slide>
                     <img src="/images/banners/banner-3.webp" alt="Our doctors and specialists" />
                 </figure>
+                <figure class="login-slide" data-slide>
+                    <img src="/images/banners/banner-4.webp" alt="Operation theatre and surgical care" />
+                </figure>
+                <figure class="login-slide" data-slide>
+                    <img src="/images/banners/banner-5.webp" alt="Diagnostic imaging and MRI scanner" />
+                </figure>
+                <figure class="login-slide" data-slide>
+                    <img src="/images/banners/banner-6.webp" alt="Hospital pharmacy counter" />
+                </figure>
+                <figure class="login-slide" data-slide>
+                    <img src="/images/banners/banner-7.webp" alt="Doctor and nurse at patient bedside" />
+                </figure>
             </div>
 
             <button type="button" class="slider-arrow previous" data-slider-prev aria-label="Previous slide">
@@ -36,6 +48,10 @@
                 <button type="button" data-slide-dot aria-label="Show slide 1"></button>
                 <button type="button" data-slide-dot aria-label="Show slide 2"></button>
                 <button type="button" data-slide-dot aria-label="Show slide 3"></button>
+                <button type="button" data-slide-dot aria-label="Show slide 4"></button>
+                <button type="button" data-slide-dot aria-label="Show slide 5"></button>
+                <button type="button" data-slide-dot aria-label="Show slide 6"></button>
+                <button type="button" data-slide-dot aria-label="Show slide 7"></button>
             </div>
 
             <button type="button" class="slider-pause" data-slider-pause aria-label="Pause slideshow">
@@ -55,16 +71,19 @@
             <h1 id="login-title">@Model.Title</h1>
             <p class="role-login-subtitle">@Model.Subtitle</p>
 
-            <nav class="login-tabs" aria-label="Choose login">
-                <a class="login-tab @(Model.ActiveTab == "Patient" ? "is-active" : string.Empty)" href="/patient/login" aria-current="@(Model.ActiveTab == "Patient" ? "page" : null)">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4" /><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2" /></svg>
-                    Patient
-                </a>
-                <a class="login-tab @(Model.ActiveTab == "Admin" ? "is-active" : string.Empty)" href="/admin/login" aria-current="@(Model.ActiveTab == "Admin" ? "page" : null)">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3 8 8 11 5-3 8-6 8-11V5z" /><path d="m8.5 12 2.5 2.5 4.5-5" /></svg>
-                    Admin
-                </a>
-            </nav>
+            @if (Model.ShowTabs)
+            {
+                <nav class="login-tabs" aria-label="Choose login">
+                    <a class="login-tab @(Model.ActiveTab == "Patient" ? "is-active" : string.Empty)" href="/patient/login" aria-current="@(Model.ActiveTab == "Patient" ? "page" : null)">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4" /><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2" /></svg>
+                        Patient
+                    </a>
+                    <a class="login-tab @(Model.ActiveTab == "Admin" ? "is-active" : string.Empty)" href="/admin/login" aria-current="@(Model.ActiveTab == "Admin" ? "page" : null)">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3 8 8 11 5-3 8-6 8-11V5z" /><path d="m8.5 12 2.5 2.5 4.5-5" /></svg>
+                        Admin
+                    </a>
+                </nav>
+            }
 
             <form class="role-login-form" method="post" action="@Model.FormAction" novalidate>
                 @Html.AntiForgeryToken()
@@ -99,7 +118,7 @@
 
             @if (Model.ShowRegisterLink)
             {
-                <p class="role-login-footer">New patient? <a href="/pages/register.html">Register</a></p>
+                <p class="role-login-footer">New patient? <a href="/pages/register.html">Create an account</a></p>
             }
         </div>
     </section>

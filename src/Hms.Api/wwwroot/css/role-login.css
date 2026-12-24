@@ -322,6 +322,10 @@
     text-align: left;
 }
 
+.role-login-subtitle + .role-login-form {
+    margin-top: 1.6rem;
+}
+
 .role-field {
     display: grid;
     gap: .4rem;
@@ -455,7 +459,12 @@
 }
 
 .role-login-footer a {
-    font-weight: 650;
+    color: var(--login-teal);
+    font-weight: 700;
+}
+
+.role-login-footer a:hover {
+    color: var(--login-teal-dark);
 }
 
 @media (min-width: 761px) and (max-width: 1050px) {

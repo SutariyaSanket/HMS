@@ -12,23 +12,43 @@ namespace Hms.Api.Controllers;
 public class PortalController : Controller
 {
     private sealed record LoginPageDefinition(
-        bool IsAdminPage,
+        string Role,
         string Title,
+        string Subtitle,
         string FormAction,
+        string? ActiveTab,
         bool ShowRegisterLink);
 
     private static readonly Dictionary<string, LoginPageDefinition> LoginPages =
         new(StringComparer.OrdinalIgnoreCase)
         {
             ["patient"] = new(
-                false,
+                Roles.Patient,
                 "Patient Login",
+                "Access your appointments and records.",
                 "/auth/login/patient",
+                "Patient",
                 true),
             ["admin"] = new(
-                true,
+                Roles.Admin,
                 "Admin Login",
+                "Sign in to your hospital workspace.",
                 "/auth/login/admin",
+                "Admin",
+                false),
+            ["doctor"] = new(
+                Roles.Doctor,
+                "Doctor Login",
+                "Access your schedule and patients.",
+                "/auth/login/doctor",
+                null,
+                false),
+            ["reception"] = new(
+                Roles.Receptionist,
+                "Reception Login",
+                "Manage registrations, appointments and billing.",
+                "/auth/login/reception",
+                null,
                 false)
         };
 
@@ -51,6 +71,18 @@ public class PortalController : Controller
         return LoginPage("admin");
     }
 
+    [HttpGet("/doctor/login")]
+    public IActionResult DoctorLogin()
+    {
+        return LoginPage("doctor");
+    }
+
+    [HttpGet("/reception/login")]
+    public IActionResult ReceptionLogin()
+    {
+        return LoginPage("reception");
+    }
+
     [HttpPost("/auth/login/{page}")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> LoginAsync(
@@ -67,8 +99,7 @@ public class PortalController : Controller
         var (user, errorMessage) = await _authService.AuthenticateForLoginPageAsync(
             normalizedEmail,
             password ?? string.Empty,
-            definition.IsAdminPage);
-
+            definition.Role);
 
         if (user is null)
         {
@@ -123,6 +154,20 @@ public class PortalController : Controller
         return DashboardView(Roles.Admin);
     }
 
+    [HttpGet("/doctor/dashboard")]
+    [Authorize(AuthenticationSchemes = CookieAuthenticationDefaults.AuthenticationScheme, Roles = Roles.Doctor)]
+    public IActionResult DoctorDashboard()
+    {
+        return DashboardView(Roles.Doctor);
+    }
+
+    [HttpGet("/reception/dashboard")]
+    [Authorize(AuthenticationSchemes = CookieAuthenticationDefaults.AuthenticationScheme, Roles = Roles.Receptionist)]
+    public IActionResult ReceptionDashboard()
+    {
+        return DashboardView(Roles.Receptionist);
+    }
+
     [HttpGet("/patient/dashboard")]
     [Authorize(AuthenticationSchemes = CookieAuthenticationDefaults.AuthenticationScheme, Roles = Roles.Patient)]
     public IActionResult PatientDashboard()
@@ -159,8 +204,9 @@ public class PortalController : Controller
     private static RoleLoginViewModel BuildLoginModel(LoginPageDefinition definition) => new()
     {
         Title = definition.Title,
-        Subtitle = "Sign in to your hospital workspace.",
-        ActiveTab = definition.IsAdminPage ? "Admin" : "Patient",
+        Subtitle = definition.Subtitle,
+        ActiveTab = definition.ActiveTab ?? string.Empty,
+        ShowTabs = definition.ActiveTab is not null,
         FormAction = definition.FormAction,
         ShowRegisterLink = definition.ShowRegisterLink
     };
@@ -168,6 +214,8 @@ public class PortalController : Controller
     private static string DashboardPathForRole(string? role) => role switch
     {
         Roles.Admin => "/admin/dashboard",
+        Roles.Doctor => "/doctor/dashboard",
+        Roles.Receptionist => "/reception/dashboard",
         Roles.Patient => "/patient/dashboard",
         _ => "/"
     };

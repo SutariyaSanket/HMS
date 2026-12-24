@@ -75,7 +75,7 @@ public class AuthService
     public async Task<(User? User, string? ErrorMessage)> AuthenticateForLoginPageAsync(
         string email,
         string password,
-        bool isAdminPage)
+        string expectedRole)
     {
         var user = await _userService.FindByEmailAsync(email);
 
@@ -89,19 +89,9 @@ public class AuthService
             return (null, "Account disabled");
         }
 
-        if (user.Role != Roles.Admin && user.Role != Roles.Patient)
+        if (!string.Equals(user.Role, expectedRole, StringComparison.OrdinalIgnoreCase))
         {
-            return (null, "Login not available for this account.");
-        }
-
-        if (isAdminPage && user.Role != Roles.Admin)
-        {
-            return (null, "Please use Patient login.");
-        }
-
-        if (!isAdminPage && user.Role != Roles.Patient)
-        {
-            return (null, "Please use Admin login.");
+            return (null, $"This login is for {expectedRole} accounts only.");
         }
 
         return (user, null);
