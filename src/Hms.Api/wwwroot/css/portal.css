@@ -224,7 +224,7 @@
 
 .portal-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 1rem;
 }
 
@@ -267,73 +267,26 @@
     background: #2f7f86;
 }
 
+.home-portals .portal-doctor {
+    background: #1f6b86;
+}
+
+.home-portals .portal-reception {
+    background: #38627d;
+}
+
 .home-portals .portal-admin {
     background: #0b2d4d;
 }
 
-/* Home page hospital staff links */
-.staff-portals {
-    padding: 0 max(5%, (100% - 1320px) / 2) clamp(2rem, 4vw, 3.5rem);
-    background: white;
+@media (max-width: 900px) {
+    .portal-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }
 
-.staff-portals h2 {
-    margin: 0 0 1.25rem;
-    color: #0b2d4d;
-    font-size: clamp(1.25rem, 2vw, 1.75rem);
-    text-align: center;
-}
-
-.staff-portals h2 span {
-    color: #2f7f86;
-}
-
-.staff-portal-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1rem;
-    max-width: 48rem;
-    margin: 0 auto;
-}
-
-.staff-portal-card {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: .75rem;
-    min-height: 5rem;
-    padding: 1rem 1.25rem;
-    border: 1px solid #cfe0ea;
-    border-radius: .9rem;
-    color: #0b2d4d;
-    background: #f4fafc;
-    font-weight: 700;
-    text-align: center;
-    text-decoration: none;
-}
-
-.staff-portal-card:hover {
-    border-color: #2f7f86;
-    color: #2f7f86;
-    background: #e8f6f7;
-    text-decoration: none;
-    transform: translateY(-2px);
-}
-
-.staff-portal-card svg {
-    width: 1.75rem;
-    height: 1.75rem;
-    flex: none;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.8;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-}
-
-@media (max-width: 520px) {
-    .portal-grid,
-    .staff-portal-grid {
+@media (max-width: 560px) {
+    .portal-grid {
         grid-template-columns: 1fr;
     }
 
