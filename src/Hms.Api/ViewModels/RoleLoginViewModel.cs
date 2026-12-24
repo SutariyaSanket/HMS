@@ -8,8 +8,6 @@ public class RoleLoginViewModel
 
     public string ActiveTab { get; set; } = string.Empty;
 
-    public bool ShowTabs { get; set; }
-
     public string FormAction { get; set; } = string.Empty;
 
     public string? Email { get; set; }

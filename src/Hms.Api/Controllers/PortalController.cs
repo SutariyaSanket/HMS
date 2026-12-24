@@ -16,7 +16,7 @@ public class PortalController : Controller
         string Title,
         string Subtitle,
         string FormAction,
-        string? ActiveTab,
+        string ActiveTab,
         bool ShowRegisterLink);
 
     private static readonly Dictionary<string, LoginPageDefinition> LoginPages =
@@ -41,14 +41,14 @@ public class PortalController : Controller
                 "Doctor Login",
                 "Access your schedule and patients.",
                 "/auth/login/doctor",
-                null,
+                "Doctor",
                 false),
             ["reception"] = new(
                 Roles.Receptionist,
                 "Reception Login",
                 "Manage registrations, appointments and billing.",
                 "/auth/login/reception",
-                null,
+                "Reception",
                 false)
         };
 
@@ -205,8 +205,7 @@ public class PortalController : Controller
     {
         Title = definition.Title,
         Subtitle = definition.Subtitle,
-        ActiveTab = definition.ActiveTab ?? string.Empty,
-        ShowTabs = definition.ActiveTab is not null,
+        ActiveTab = definition.ActiveTab,
         FormAction = definition.FormAction,
         ShowRegisterLink = definition.ShowRegisterLink
     };

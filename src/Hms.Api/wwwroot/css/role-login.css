@@ -275,7 +275,7 @@
 
 .login-tabs {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     margin: 1.8rem 0 1.6rem;
     padding: .3rem;
     border-radius: .85rem;
@@ -286,18 +286,22 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: .5rem;
+    gap: .4rem;
+    min-width: 0;
     min-height: 2.75rem;
+    padding: .35rem .25rem;
     border-radius: .6rem;
     color: var(--login-muted);
-    font-size: .94rem;
+    font-size: .88rem;
     font-weight: 600;
+    white-space: nowrap;
     text-decoration: none;
 }
 
 .login-tab svg {
-    width: 1.15rem;
-    height: 1.15rem;
+    width: 1.1rem;
+    height: 1.1rem;
+    flex: none;
     fill: none;
     stroke: currentColor;
     stroke-width: 1.8;
@@ -477,6 +481,18 @@
     }
 }
 
+@media (min-width: 761px) and (max-width: 1050px) {
+    .login-tab {
+        gap: .25rem;
+        font-size: .78rem;
+    }
+
+    .login-tab svg {
+        width: 1rem;
+        height: 1rem;
+    }
+}
+
 @media (max-width: 760px) {
     .role-login-layout {
         display: block;
@@ -502,6 +518,7 @@
     }
 
     .login-tabs {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         margin: 1.35rem 0 1.25rem;
     }
 
