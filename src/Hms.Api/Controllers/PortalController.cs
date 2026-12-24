@@ -12,7 +12,7 @@ namespace Hms.Api.Controllers;
 public class PortalController : Controller
 {
     private sealed record LoginPageDefinition(
-        bool IsStaffPage,
+        bool IsAdminPage,
         string Title,
         string FormAction,
         bool ShowRegisterLink);
@@ -51,13 +51,6 @@ public class PortalController : Controller
         return LoginPage("admin");
     }
 
-    [HttpGet("/doctor/login")]
-    [HttpGet("/reception/login")]
-    public IActionResult LegacyStaffLogin()
-    {
-        return Redirect("/admin/login");
-    }
-
     [HttpPost("/auth/login/{page}")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> LoginAsync(
@@ -74,7 +67,8 @@ public class PortalController : Controller
         var (user, errorMessage) = await _authService.AuthenticateForLoginPageAsync(
             normalizedEmail,
             password ?? string.Empty,
-            definition.IsStaffPage);
+            definition.IsAdminPage);
+
 
         if (user is null)
         {
@@ -129,20 +123,6 @@ public class PortalController : Controller
         return DashboardView(Roles.Admin);
     }
 
-    [HttpGet("/doctor/dashboard")]
-    [Authorize(AuthenticationSchemes = CookieAuthenticationDefaults.AuthenticationScheme, Roles = Roles.Doctor)]
-    public IActionResult DoctorDashboard()
-    {
-        return DashboardView(Roles.Doctor);
-    }
-
-    [HttpGet("/reception/dashboard")]
-    [Authorize(AuthenticationSchemes = CookieAuthenticationDefaults.AuthenticationScheme, Roles = Roles.Receptionist)]
-    public IActionResult ReceptionDashboard()
-    {
-        return DashboardView(Roles.Receptionist);
-    }
-
     [HttpGet("/patient/dashboard")]
     [Authorize(AuthenticationSchemes = CookieAuthenticationDefaults.AuthenticationScheme, Roles = Roles.Patient)]
     public IActionResult PatientDashboard()
@@ -180,7 +160,7 @@ public class PortalController : Controller
     {
         Title = definition.Title,
         Subtitle = "Sign in to your hospital workspace.",
-        ActiveTab = definition.IsStaffPage ? "Admin" : "Patient",
+        ActiveTab = definition.IsAdminPage ? "Admin" : "Patient",
         FormAction = definition.FormAction,
         ShowRegisterLink = definition.ShowRegisterLink
     };
@@ -188,8 +168,6 @@ public class PortalController : Controller
     private static string DashboardPathForRole(string? role) => role switch
     {
         Roles.Admin => "/admin/dashboard",
-        Roles.Doctor => "/doctor/dashboard",
-        Roles.Receptionist => "/reception/dashboard",
         Roles.Patient => "/patient/dashboard",
         _ => "/"
     };
