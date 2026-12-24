@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] · Sanjeevani Hospital</title>
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="stylesheet" href="/css/style.css" />
+    <link rel="stylesheet" href="/css/portal.css" />
+    <script defer src="/js/portal.js"></script>
+</head>
+<body class="portal-page" style="--role-accent: @ViewData["Accent"];">
+    <main class="portal-shell">
+        <header class="portal-brand">
+            <img src="/img/logo.png" width="640" height="426" alt="Sanjeevani Hospital logo" />
+            <p class="hospital-name">Sanjeevani Hospital</p>
+        </header>
+        @RenderBody()
+    </main>
+</body>
+</html>

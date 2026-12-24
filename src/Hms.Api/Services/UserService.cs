@@ -21,7 +21,8 @@ public class UserService
         string password,
         string fullName,
         string role,
-        bool isActive = true)
+        bool isActive = true,
+        string? phone = null)
     {
         var normalizedEmail = NormalizeEmail(email);
 
@@ -36,6 +37,7 @@ public class UserService
             PasswordHash = _passwordHasher.Hash(password),
             FullName = fullName.Trim(),
             Role = role,
+            Phone = phone?.Trim() ?? string.Empty,
             IsActive = isActive
         };
 

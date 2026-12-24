@@ -16,6 +16,9 @@ public class User : BaseDocument
     [BsonElement("Role")]
     public string Role { get; set; } = string.Empty;
 
+    [BsonElement("Phone")]
+    public string Phone { get; set; } = string.Empty;
+
     [BsonElement("IsActive")]
     public bool IsActive { get; set; } = true;
 }

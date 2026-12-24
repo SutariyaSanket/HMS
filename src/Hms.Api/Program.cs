@@ -3,6 +3,7 @@ using System.Threading.RateLimiting;
 using Hms.Api.Config;
 using Hms.Api.Middleware;
 using Hms.Api.Services;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -49,7 +50,19 @@ if (string.IsNullOrWhiteSpace(jwtSettings.Key) || jwtSettings.Key.Length < 32)
 }
 
 builder.Services
-    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddAuthentication(options =>
+    {
+        options.DefaultAuthenticateScheme = "HmsAuth";
+        options.DefaultChallengeScheme = "HmsAuth";
+        options.DefaultSignInScheme = CookieAuthenticationDefaults.AuthenticationScheme;
+    })
+    .AddPolicyScheme("HmsAuth", "JWT for API, cookie for portal", options =>
+    {
+        options.ForwardDefaultSelector = context =>
+            context.Request.Path.StartsWithSegments("/api")
+                ? JwtBearerDefaults.AuthenticationScheme
+                : CookieAuthenticationDefaults.AuthenticationScheme;
+    })
     .AddJwtBearer(options =>
     {
         options.TokenValidationParameters = new TokenValidationParameters
@@ -62,6 +75,27 @@ builder.Services
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.Key)),
             ValidateLifetime = true,
             ClockSkew = TimeSpan.FromMinutes(1)
+        };
+    })
+    .AddCookie(CookieAuthenticationDefaults.AuthenticationScheme, options =>
+    {
+        options.Cookie.Name = "Hms.Auth";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SameSite = SameSiteMode.Lax;
+        options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        options.ExpireTimeSpan = TimeSpan.FromHours(8);
+        options.SlidingExpiration = false;
+        options.LoginPath = "/";
+        options.AccessDeniedPath = "/auth/denied";
+        options.Events.OnRedirectToLogin = context =>
+        {
+            context.Response.Redirect("/");
+            return Task.CompletedTask;
+        };
+        options.Events.OnRedirectToAccessDenied = context =>
+        {
+            context.Response.Redirect("/auth/denied");
+            return Task.CompletedTask;
         };
     });
 
@@ -160,8 +194,9 @@ builder.Services.AddScoped<InvoiceService>();
 builder.Services.AddScoped<DashboardService>();
 builder.Services.AddScoped<SchedulingService>();
 builder.Services.AddScoped<AdminSeeder>();
+builder.Services.AddScoped<DbSeeder>();
 
-builder.Services.AddControllers()
+builder.Services.AddControllersWithViews()
     .ConfigureApiBehaviorOptions(options =>
     {
         options.InvalidModelStateResponseFactory = context =>
@@ -273,6 +308,16 @@ try
 catch (Exception exception)
 {
     app.Logger.LogError(exception, "Could not seed hospital demo data.");
+}
+
+try
+{
+    using var scope = app.Services.CreateScope();
+    await scope.ServiceProvider.GetRequiredService<DbSeeder>().SeedAsync();
+}
+catch (Exception exception)
+{
+    app.Logger.LogError(exception, "Could not seed demo login accounts.");
 }
 
 app.Run();

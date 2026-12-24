@@ -72,6 +72,31 @@ public class AuthService
         return BuildResponse(user);
     }
 
+    public async Task<(User? User, string? ErrorMessage)> AuthenticateForPortalAsync(
+        string email,
+        string password,
+        string expectedRole)
+    {
+        var user = await _userService.FindByEmailAsync(email);
+
+        if (user is null || !_userService.VerifyPassword(user, password))
+        {
+            return (null, "Invalid email or password");
+        }
+
+        if (!user.IsActive)
+        {
+            return (null, "Account disabled");
+        }
+
+        if (!string.Equals(user.Role, expectedRole, StringComparison.OrdinalIgnoreCase))
+        {
+            return (null, $"This login is for {expectedRole} only");
+        }
+
+        return (user, null);
+    }
+
     private AuthResponse BuildResponse(User user) => new()
     {
         Token = _tokenService.CreateToken(user),

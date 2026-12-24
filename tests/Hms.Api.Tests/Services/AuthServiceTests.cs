@@ -41,6 +41,67 @@ public class AuthServiceTests
     }
 
     [Fact]
+    public async Task AuthenticateForPortalAsync_ReturnsInvalidCredentials_WhenPasswordWrong()
+    {
+        var service = CreateService();
+        await _userService.CreateAsync("admin@hms.com", "Admin@123", "Rajesh Mehta", Roles.Admin);
+
+        var (user, error) = await service.AuthenticateForPortalAsync(
+            "admin@hms.com",
+            "Wrong123",
+            Roles.Admin);
+
+        Assert.Null(user);
+        Assert.Equal("Invalid email or password", error);
+    }
+
+    [Fact]
+    public async Task AuthenticateForPortalAsync_ReturnsDisabled_WhenUserInactive()
+    {
+        var service = CreateService();
+        await _userService.CreateAsync("admin@hms.com", "Admin@123", "Rajesh Mehta", Roles.Admin, isActive: false);
+
+        var (user, error) = await service.AuthenticateForPortalAsync(
+            "admin@hms.com",
+            "Admin@123",
+            Roles.Admin);
+
+        Assert.Null(user);
+        Assert.Equal("Account disabled", error);
+    }
+
+    [Fact]
+    public async Task AuthenticateForPortalAsync_ReturnsRoleMessage_WhenWrongPortal()
+    {
+        var service = CreateService();
+        await _userService.CreateAsync("admin@hms.com", "Admin@123", "Rajesh Mehta", Roles.Admin);
+
+        var (user, error) = await service.AuthenticateForPortalAsync(
+            "admin@hms.com",
+            "Admin@123",
+            Roles.Doctor);
+
+        Assert.Null(user);
+        Assert.Equal("This login is for Doctor only", error);
+    }
+
+    [Fact]
+    public async Task AuthenticateForPortalAsync_ReturnsUser_WhenCredentialsMatchRole()
+    {
+        var service = CreateService();
+        var created = await _userService.CreateAsync("doctor@hms.com", "Doctor@123", "Dr. Priya Sharma", Roles.Doctor);
+
+        var (user, error) = await service.AuthenticateForPortalAsync(
+            "doctor@hms.com",
+            "Doctor@123",
+            Roles.Doctor);
+
+        Assert.NotNull(user);
+        Assert.Equal(created.Id, user!.Id);
+        Assert.Null(error);
+    }
+
+    [Fact]
     public async Task RegisterAsync_CreatesLinkedPatient_AndReturnsToken()
     {
         var service = CreateService();

@@ -1,0 +1,17 @@
+@model PortalDashboardViewModel
+@{
+    Layout = "_PortalLayout";
+    ViewData["Title"] = Model.Role + " Dashboard";
+    ViewData["Accent"] = "#1b361e";
+}
+
+<section class="login-card dashboard-card" aria-labelledby="dashboard-title">
+    <h1 id="dashboard-title">Welcome, @Model.FullName</h1>
+    <p class="role-badge">Role: @Model.Role</p>
+    <p class="login-subtitle">Your @Model.Role dashboard is ready.</p>
+
+    <form method="post" action="/auth/logout">
+        @Html.AntiForgeryToken()
+        <button type="submit" class="login-submit">Logout</button>
+    </form>
+</section>
