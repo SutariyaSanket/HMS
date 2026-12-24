@@ -109,6 +109,22 @@ public class AuthServiceTests
     }
 
     [Fact]
+    public async Task AuthenticateForLoginPageAsync_ReturnsUser_WhenDoctorCredentialsMatch()
+    {
+        var service = CreateService();
+        var created = await _userService.CreateAsync("doctor@hms.com", "Doctor@123", "Dr. Priya Sharma", Roles.Doctor);
+
+        var (user, error) = await service.AuthenticateForLoginPageAsync(
+            "doctor@hms.com",
+            "Doctor@123",
+            Roles.Doctor);
+
+        Assert.NotNull(user);
+        Assert.Equal(created.Id, user!.Id);
+        Assert.Null(error);
+    }
+
+    [Fact]
     public async Task RegisterAsync_CreatesLinkedPatient_AndReturnsToken()
     {
         var service = CreateService();
