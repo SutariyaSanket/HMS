@@ -54,12 +54,12 @@ public class SlotService
             doctor.Id,
             fromUtc,
             toUtc);
-        var fullSessions = await GetFullSessionsAsync(doctor, date, fromUtc, toUtc, booked);
+        var limits = await SessionLimitsAsync(doctor, date, booked);
 
         var now = _timeProvider.GetUtcNow().UtcDateTime;
 
         return ComputeFreeSlots(doctor, date, booked, now, _timeZone)
-            .Where(slot => !fullSessions.Any(range =>
+            .Where(slot => !limits.Any(range => range.Remaining == 0 &&
                 slot.StartTime >= range.StartUtc && slot.EndTime <= range.EndUtc))
             .ToList();
     }
@@ -68,7 +68,11 @@ public class SlotService
     /// Returns every generated slot for the date with its availability state:
     /// Available, Booked, Past, or Blocked.
     /// </summary>
-    public async Task<List<SlotDto>> GetSlotsAsync(Doctor doctor, DateOnly date, string? movingVisitId = null)
+    public async Task<List<SlotDto>> GetSlotsAsync(Doctor doctor, DateOnly date, string? movingVisitId = null) =>
+        (await InventoryAsync(doctor, date, movingVisitId)).Slots;
+
+    public async Task<(List<SlotDto> Slots, int Places)> InventoryAsync(
+        Doctor doctor, DateOnly date, string? movingVisitId = null)
     {
         var isBlocked = await IsBlockedDayAsync(doctor, date);
         var (fromUtc, toUtc) = GetUtcDayRange(date);
@@ -76,9 +80,7 @@ public class SlotService
         // The original time remains occupied until the move succeeds. A move
         // within the same session does not require a second capacity place.
         var counted = movingVisitId is null ? booked : booked.Where(x => x.Id != movingVisitId).ToList();
-        var fullSessions = isBlocked
-            ? new List<(DateTime StartUtc, DateTime EndUtc)>()
-            : await GetFullSessionsAsync(doctor, date, fromUtc, toUtc, counted);
+        var limits = isBlocked ? [] : await SessionLimitsAsync(doctor, date, counted);
         var now = EnsureUtc(_timeProvider.GetUtcNow().UtcDateTime);
 
         var slots = new List<SlotDto>();
@@ -106,7 +108,7 @@ public class SlotService
                 status = "Blocked";
                 reason = "Holiday, leave, or doctor off day.";
             }
-            else if (fullSessions.Any(range =>
+            else if (limits.Any(range => range.Remaining == 0 &&
                 slot.StartTime >= range.StartUtc && slot.EndTime <= range.EndUtc))
             {
                 status = "Blocked";
@@ -122,18 +124,23 @@ public class SlotService
             });
         }
 
-        return slots;
+        // Several selectable times can share a single remaining session place.
+        var available = slots.Where(s => s.Status == "Available").ToList();
+        var places = available.Count;
+        foreach (var limit in limits)
+        {
+            var choices = available.Count(s => s.StartTime >= limit.StartUtc && s.EndTime <= limit.EndUtc);
+            places -= Math.Max(0, choices - limit.Remaining);
+        }
+        return (slots, places);
     }
 
+    private record SessionLimit(DateTime StartUtc, DateTime EndUtc, int Remaining);
 
-    private async Task<List<(DateTime StartUtc, DateTime EndUtc)>> GetFullSessionsAsync(
-        Doctor doctor,
-        DateOnly date,
-        DateTime fromUtc,
-        DateTime toUtc,
-        List<Appointment> booked)
+    private async Task<List<SessionLimit>> SessionLimitsAsync(
+        Doctor doctor, DateOnly date, List<Appointment> booked)
     {
-        var result = new List<(DateTime StartUtc, DateTime EndUtc)>();
+        var result = new List<SessionLimit>();
 
         if (_schedules is null)
         {
@@ -169,14 +176,9 @@ public class SlotService
                 appointment.StartTime < sessionEndUtc
                 && appointment.EndTime > sessionStartUtc);
 
-            if (count >= session.MaxPatients)
-            {
-                result.Add((sessionStartUtc, sessionEndUtc));
-            }
+            result.Add(new(sessionStartUtc, sessionEndUtc, Math.Max(0, session.MaxPatients - count)));
         }
 
-        _ = fromUtc;
-        _ = toUtc;
         return result;
     }
 

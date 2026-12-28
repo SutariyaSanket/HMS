@@ -40,6 +40,18 @@
             <p id="operations-error" class="state" data-tone="error" role="alert" hidden></p>
             <p id="operations-empty" class="state" hidden>No operations recorded for this date.</p>
             <div id="operations-tiles" class="stat-tiles" hidden></div>
+            <section class="clinic-load" aria-labelledby="clinics-heading">
+                <h3 id="clinics-heading">Clinic capacity</h3>
+                <p class="muted">Largest waiting lists first. Select a count to review bookings or available times.</p>
+                <p id="clinics-state" role="status" hidden></p>
+                <div class="table-container" id="clinic-table" hidden>
+                    <table class="data-table">
+                        <thead><tr><th>Doctor and department</th><th>Checked in</th><th>Open places</th><th>Needs review</th></tr></thead>
+                        <tbody id="clinic-rows"></tbody>
+                    </table>
+                </div>
+                <div id="clinic-times" class="card-inner" tabindex="-1" hidden></div>
+            </section>
         </section>
 
         <div id="dashboard-grid" class="dashboard-grid" hidden>

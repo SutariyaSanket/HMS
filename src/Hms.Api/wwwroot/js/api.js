@@ -349,6 +349,7 @@ async function apiRequest(path, options = {}) {
         response = await fetch(`/api${path}`, {
             method,
             headers: requestHeaders,
+            signal: options.signal,
             body: body === undefined ? undefined : JSON.stringify(body),
             credentials: 'same-origin',
             cache: 'no-store'

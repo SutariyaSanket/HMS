@@ -2177,3 +2177,24 @@ body {
     letter-spacing: 0.04em;
     overflow-wrap: anywhere;
 }
+
+#booking-form { grid-template-columns: minmax(0, 1fr); }
+#booking-form > * { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+#booking-form select { width: 100%; text-overflow: ellipsis; }
+@media (max-width: 900px) {
+    .app-sidebar:not(.open) { visibility: hidden; }
+}
+
+.topbar-menu-btn { color: #114b49; }
+
+.clinic-load { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--border); }
+.clinic-load h3 { margin: 0; }
+#clinic-table { max-height: 340px; overflow: auto; }
+#clinic-table th { position: sticky; top: 0; background: var(--surface); z-index: 1; }
+#clinic-table td:not(:first-child), #clinic-table th:not(:first-child) { text-align: center; }
+.clinic-count { background: #e0f3ee; color: #005951; display: inline-grid; place-items: center; height: 44px; min-width: 44px; border-radius: 12px; border: 0; font: inherit; font-weight: bold; cursor: pointer; }
+.clinic-count:hover, .clinic-count:focus-visible { outline: 2px solid #006960; }
+#clinic-times, #unfinished-visits, #consultation-card { scroll-margin-top: 96px; }
+#resume-visits button { white-space: normal; overflow-wrap: anywhere; }
+#consultation-history-body { max-height: 420px; overflow: auto; overflow-wrap: anywhere; }
+#appointment-search { min-width: 0; width: 100%; max-width: 100%; }

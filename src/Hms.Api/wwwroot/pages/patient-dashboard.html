@@ -8,10 +8,13 @@
     <link rel="stylesheet" href="/css/style.css" />
     <link rel="stylesheet" href="/css/hospital-carousel.css" />
     <link rel="stylesheet" href="/css/patient-dashboard.css" />
+    <link rel="stylesheet" href="/css/emergency.css" />
     <script defer src="/js/api.js"></script>
     <script defer src="/js/nav.js"></script>
     <script defer src="/js/hospital-slides.js"></script>
     <script defer src="/js/hospital-carousel.js"></script>
+    <script defer src="/js/visit-panel.js"></script>
+    <script defer src="/js/emergency.js"></script>
     <script defer src="/js/patient-dashboard.js"></script>
 </head>
 <body class="patient-dashboard">
@@ -27,55 +30,80 @@
                 </div>
                 <a href="/pages/doctors.html">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-                    Find a doctor
+                    <span data-visit-label="find">Find a doctor</span>
                 </a>
             </header>
+
+            <section id="visit-panel" class="card" aria-labelledby="next-visit-heading">
+                <div class="visit-bar">
+                    <h2 id="next-visit-heading">Today’s visit</h2>
+                    <div class="visit-language" role="group" aria-label="Language / ભાષા">
+                        <button type="button" data-lang="en" lang="en">English</button>
+                        <button type="button" data-lang="gu" lang="gu">ગુજરાતી</button>
+                    </div>
+                    <select id="visit-picker" aria-label="Switch visit" hidden></select>
+                </div>
+                <div class="visit-warning" id="visit-warning" hidden>
+                    <span role="alert"></span>
+                    <button type="button" id="visit-retry" class="button secondary">Retry</button>
+                </div>
+                <div id="visit-content"></div>
+                <div class="visit-footer">
+                    <span id="visit-updated"></span>
+                    <button type="button" class="link-button" id="visit-refresh">Refresh</button>
+                </div>
+                <span class="visually-hidden" id="visit-live" role="status" aria-atomic="true"></span>
+            </section>
 
             <nav class="patient-shortcuts" aria-label="Patient services">
                 <a href="/pages/book-appointment.html">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-9 3v5m-2.5-2.5h5"/></svg>
-                    Book appointment
+                    <span data-visit-label="book">Book appointment</span>
                 </a>
+                <button type="button" id="emergency-open" aria-expanded="false" aria-controls="emergency-panel">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></svg>
+                    <span data-em="title">Emergency Appointment</span>
+                </button>
                 <a href="/pages/appointments.html">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
-                    My appointments
+                    <span data-visit-label="appointments">My appointments</span>
                 </a>
                 <a href="/pages/patient-history.html">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm9 0v5h5M7 14h2l2-3 2 6 2-3h6"/></svg>
-                    Medical history
+                    <span data-visit-label="history">Medical history</span>
                 </a>
                 <a href="/pages/invoices.html">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16v18l-4-2-4 2-4-2-4 2V3Zm5 4h6m-6 3h6m-3-3a3 3 0 0 1-3 5l4 4"/></svg>
-                    My bills
+                    <span data-visit-label="bills">My bills</span>
                 </a>
             </nav>
 
-            <section class="card next-visit-card" aria-labelledby="next-visit-heading">
-                <div class="card-header">
-                    <h2 id="next-visit-heading">Your next visit</h2>
-                    <a class="button secondary" href="/pages/book-appointment.html">Book appointment</a>
+            <section class="card emergency-panel" id="emergency-panel" aria-labelledby="emergency-title" hidden>
+                <div class="em-row">
+                    <h2 id="emergency-title" tabindex="-1" data-em="title">Emergency Appointment</h2>
+                    <button type="button" class="link-button" id="emergency-close" data-em="close">Close</button>
                 </div>
-                <p id="next-visit-message" class="state" role="status">Loading your next visit…</p>
-                <div id="next-visit-content" hidden>
-                    <dl class="detail-grid next-visit-grid">
-                        <dt>Doctor</dt>
-                        <dd id="next-visit-doctor"></dd>
-                        <dt>Department</dt>
-                        <dd id="next-visit-department"></dd>
-                        <dt>Date</dt>
-                        <dd id="next-visit-date"></dd>
-                        <dt>Time</dt>
-                        <dd id="next-visit-time"></dd>
-                        <dt>Booking reference</dt>
-                        <dd id="next-visit-reference"></dd>
-                        <dt>Queue token</dt>
-                        <dd id="next-visit-token"></dd>
-                        <dt>Status</dt>
-                        <dd id="next-visit-status"></dd>
-                        <dt>Reason</dt>
-                        <dd id="next-visit-reason"></dd>
-                    </dl>
-                    <div id="next-visit-actions" class="actions-row"></div>
+                <div class="em-warning">
+                    <strong data-em="warning">For a medical emergency in India, call 112 now. Do not wait for an online reply. This form does not dispatch an ambulance.</strong>
+                    <a class="button danger" href="tel:112" data-em="call">Call 112</a>
+                </div>
+                <p data-em="demo">College demo only. Requests are simulated and are not monitored.</p>
+                <form id="emergency-form" hidden>
+                    <div class="em-fields">
+                        <label><span data-em="name">Patient name</span><input id="em-name" readonly /></label>
+                        <label><span data-em="callback">Confirm callback number</span>
+                            <input id="em-callback" type="tel" autocomplete="tel" maxlength="20" required /></label>
+                        <label><span data-em="reason">Short reason (optional)</span>
+                            <input id="em-reason" maxlength="240" autocomplete="off" /></label>
+                    </div>
+                    <button class="button" type="submit" data-em="submit">Send simulated request</button>
+                </form>
+                <p role="status" id="em-result"></p>
+                <div id="em-list"></div>
+                <div class="em-row">
+                    <button class="button secondary" type="button" id="em-new" data-em="newRequest">New request</button>
+                    <span id="em-updated" class="muted"></span>
+                    <button type="button" class="link-button" id="em-refresh" data-em="refresh">Refresh requests</button>
                 </div>
             </section>
 

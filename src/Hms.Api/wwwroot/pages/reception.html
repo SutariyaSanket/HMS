@@ -6,6 +6,7 @@
     <title>Reception Desk · Sanjeevani Hospital</title>
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="stylesheet" href="/css/style.css" />
+    <link rel="stylesheet" href="/css/emergency.css" />
 </head>
 <body>
     <a href="#main-content" class="skip-link">Skip to main content</a>
@@ -19,14 +20,89 @@
             <button id="refresh-desk" type="button" class="button secondary">Refresh</button>
         </div>
 
-        <section class="card">
-            <h2>1. Find or register patient</h2>
-            <div class="toolbar">
-                <label class="sr-only" for="patient-search">Search patient</label>
-                <input id="patient-search" type="search" placeholder="Search by name, phone or UHID" />
+        <section class="card emergency-panel" id="emergency-panel" aria-labelledby="emergency-title" hidden>
+            <div class="em-row">
+                <h2 id="emergency-title">Emergency Appointments</h2>
+                <strong id="em-count" role="status"></strong>
+                <button class="button danger" type="button" id="em-new" aria-controls="emergency-form">New emergency appointment</button>
             </div>
+            <p><strong>Hand off immediately to the clinical team.</strong> Do not wait for registration. Only clinical staff set priority.</p>
+            <div class="em-row">
+                <span class="muted">College demo · Simulated requests</span>
+                <span id="em-updated" class="muted"></span>
+                <button class="link-button" type="button" id="em-refresh">Refresh requests</button>
+            </div>
+            <div id="em-lookup" hidden>
+                <label for="em-search">Find patient by UHID, name or phone</label>
+                <div class="em-row">
+                    <input id="em-search" type="search" autocomplete="off" />
+                    <button type="button" id="em-find" class="button secondary">Find patient</button>
+                    <button type="button" id="em-register" class="link-button">Register walk-in</button>
+                </div>
+                <div id="em-matches" role="status"></div>
+                <strong id="em-selection"></strong>
+                <button class="link-button" type="button" id="em-clear" hidden>Clear selection</button>
+                <div id="em-attach" hidden>
+                    <button class="button" id="em-confirm" type="button">Link selected patient</button>
+                    <button class="button secondary" id="em-back" type="button">Cancel</button>
+                </div>
+            </div>
+            <form id="emergency-form" hidden>
+                <div class="em-fields">
+                    <label>Source<select id="em-source"><option value="WalkIn">Walk-in</option><option value="Phone">Phone</option></select></label>
+                    <label><span id="em-phone-label">Callback number (optional)</span>
+                        <input id="em-callback" type="tel" maxlength="20" autocomplete="off" /></label>
+                    <label>Short reason (optional)<input id="em-reason" maxlength="240" autocomplete="off" /></label>
+                </div>
+                <label class="em-check"><input type="checkbox" id="em-handed" /> Clinical handoff already completed</label>
+                <button class="button" type="submit">Record request</button>
+                <button class="button secondary" id="em-cancel" type="button">Cancel</button>
+            </form>
+            <p role="status" id="em-result"></p>
+            <div id="em-list"></div>
+        </section>
+
+        <section class="card">
+            <label for="appointment-search">Find a patient or booking</label>
+            <input id="appointment-search" type="search" placeholder="Booking reference, UHID, mobile or name" autocomplete="off" />
             <p id="patient-search-message" class="state" role="status" hidden></p>
             <div id="patient-results" class="patient-results"></div>
+        </section>
+
+        <section class="card">
+            <div class="card-header">
+                <h2 id="desk-title">Today's appointments</h2>
+                <button id="load-today" type="button" class="button secondary">Refresh list</button>
+            </div>
+            <div id="appointment-buckets" class="bucket-tabs" role="tablist" aria-label="Appointment buckets">
+                <button type="button" class="bucket-tab" role="tab" data-bucket="expected" aria-selected="true">Expected <span id="bucket-expected-count">0</span></button>
+                <button type="button" class="bucket-tab" role="tab" data-bucket="waiting" aria-selected="false">Waiting <span id="bucket-waiting-count">0</span></button>
+                <button type="button" class="bucket-tab" role="tab" data-bucket="active" aria-selected="false">Active <span id="bucket-active-count">0</span></button>
+                <button type="button" class="bucket-tab" role="tab" data-bucket="completed" aria-selected="false">Completed <span id="bucket-completed-count">0</span></button>
+                <button type="button" class="bucket-tab" role="tab" data-bucket="other" aria-selected="false">Other <span id="bucket-other-count">0</span></button>
+            </div>
+            <p id="today-message" class="state" role="status" hidden></p>
+            <div class="table-container">
+                <table id="today-table" class="data-table" hidden>
+                    <thead>
+                        <tr>
+                            <th>Token</th>
+                            <th>Time</th>
+                            <th>Patient</th>
+                            <th>Doctor</th>
+                            <th>Status</th>
+                            <th>Payment</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="today-rows"></tbody>
+                </table>
+            </div>
+            <p id="today-empty" class="empty-state" hidden>No appointments for today yet.</p>
+        </section>
+
+        <section class="card">
+            <h2>1. Select or register a patient</h2>
             <p id="selected-patient" class="muted" role="status">No patient selected.</p>
             <div id="selected-patient-actions" class="actions-row" hidden>
                 <button id="issue-registration-code" type="button" class="button secondary" hidden>Issue portal registration code</button>
@@ -143,42 +219,6 @@
             </div>
         </section>
 
-        <section class="card">
-            <div class="card-header">
-                <h2>Today's appointments</h2>
-                <button id="load-today" type="button" class="button secondary">Refresh list</button>
-            </div>
-            <div class="toolbar">
-                <label class="sr-only" for="appointment-search">Search appointments</label>
-                <input id="appointment-search" type="search" placeholder="Search reference, UHID, phone or name" autocomplete="off" />
-            </div>
-            <div id="appointment-buckets" class="bucket-tabs" role="tablist" aria-label="Appointment buckets">
-                <button type="button" class="bucket-tab" role="tab" data-bucket="expected" aria-selected="true">Expected <span id="bucket-expected-count">0</span></button>
-                <button type="button" class="bucket-tab" role="tab" data-bucket="waiting" aria-selected="false">Waiting <span id="bucket-waiting-count">0</span></button>
-                <button type="button" class="bucket-tab" role="tab" data-bucket="active" aria-selected="false">Active <span id="bucket-active-count">0</span></button>
-                <button type="button" class="bucket-tab" role="tab" data-bucket="completed" aria-selected="false">Completed <span id="bucket-completed-count">0</span></button>
-                <button type="button" class="bucket-tab" role="tab" data-bucket="other" aria-selected="false">Other <span id="bucket-other-count">0</span></button>
-            </div>
-            <p id="today-message" class="state" role="status" hidden></p>
-            <div class="table-container">
-                <table id="today-table" class="data-table" hidden>
-                    <thead>
-                        <tr>
-                            <th>Token</th>
-                            <th>Time</th>
-                            <th>Patient</th>
-                            <th>Doctor</th>
-                            <th>Status</th>
-                            <th>Payment</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody id="today-rows"></tbody>
-                </table>
-            </div>
-            <p id="today-empty" class="empty-state" hidden>No appointments for today yet.</p>
-        </section>
-
         <section id="reception-pay-panel" class="card pay-panel" hidden>
             <h2>Collect payment</h2>
             <p id="reception-pay-summary" class="muted"></p>
@@ -213,6 +253,7 @@
     <script src="/js/api.js"></script>
     <script src="/js/auth.js"></script>
     <script src="/js/nav.js"></script>
+    <script src="/js/emergency.js"></script>
     <script src="/js/reception.js"></script>
 </body>
 </html>

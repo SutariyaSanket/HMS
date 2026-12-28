@@ -19,6 +19,12 @@ public class IndexInitializer
         await _database.GetCollection<RevokedSession>("revokedSessions").Indexes.CreateOneAsync(
             new CreateIndexModel<RevokedSession>(Builders<RevokedSession>.IndexKeys.Ascending(x => x.ExpiresAt),
                 new CreateIndexOptions { ExpireAfter = TimeSpan.Zero }));
+        var emergencies = _database.GetCollection<EmergencyRequest>(CollectionNames.EmergencyRequests);
+        await emergencies.Indexes.CreateOneAsync(new CreateIndexModel<EmergencyRequest>(
+            Builders<EmergencyRequest>.IndexKeys.Ascending(x => x.CreatedBy).Ascending(x => x.RequestKey),
+            new CreateIndexOptions { Unique = true, Name = "ux_emergency_actor_request" }));
+        await emergencies.Indexes.CreateOneAsync(new CreateIndexModel<EmergencyRequest>(
+            Builders<EmergencyRequest>.IndexKeys.Ascending(x => x.PatientId).Descending(x => x.CreatedAt)));
         var users = _database.GetCollection<User>(CollectionNames.Users);
         await users.Indexes.CreateOneAsync(new CreateIndexModel<User>(
             Builders<User>.IndexKeys.Ascending(user => user.Email),

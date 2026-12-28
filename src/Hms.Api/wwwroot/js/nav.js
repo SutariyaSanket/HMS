@@ -164,6 +164,7 @@ async function buildNav() {
         const open = sidebar.classList.toggle('open');
         menuButton.setAttribute('aria-expanded', String(open));
         backdrop.classList.toggle('visible', open);
+        if (open) sidebar.querySelector('.nav-link')?.focus();
     });
     backdrop.addEventListener('click', () => {
         sidebar.classList.remove('open');
@@ -174,7 +175,8 @@ async function buildNav() {
     host.replaceChildren(shell, backdrop);
 
     document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape') {
+        if (event.key === 'Escape' && sidebar.classList.contains('open')) {
+            menuButton.focus();
             sidebar.classList.remove('open');
             menuButton.setAttribute('aria-expanded', 'false');
             backdrop.classList.remove('visible');

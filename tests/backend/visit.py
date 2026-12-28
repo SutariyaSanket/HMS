@@ -162,6 +162,13 @@ def workflow():
     v = "appointments/" + visit_id
     chart = "patients/" + pid
     assert visit["patientId"] == pid and visit["fee"] == 500
+    for unauthorized in [p, r, d]:
+        unauthorized("dashboard/clinics", expect=403)
+    def clinic(day):
+        result = a(f"dashboard/clinics?date={day}")
+        assert "patientId" not in json.dumps(result)
+        return next(row for row in result["clinics"] if row["doctorId"] == doc)
+    assert clinic(tomorrow)["openings"] == 6
     assert all(x["status"] != "Available" for x in p(path + "/slots?date=" + str(today)))
     moves = v + "/reschedule-slots?date=" + str(today)
     assert sorted(x["status"] for x in p(moves)) == ["Available", "Booked"]
@@ -181,6 +188,9 @@ def workflow():
     arrival = pair(lambda _: r(v + "/checkin", "POST"))
     assert arrival[0]["tokenNumber"] == arrival[1]["tokenNumber"] == visit["tokenNumber"]
     assert arrival[0]["checkedInAt"] == arrival[1]["checkedInAt"]
+    assert clinic(today)["waiting"] == 1 and clinic(today)["openings"] == 0
+    assert p("patients/me/visits")["items"][0]["peopleAhead"] == 0
+    assert not q("patients/me/visits")["items"]
     assert [x["id"] for x in d("appointments/queue")] == [visit_id]
     assert d("appointments/schedule")[0]["id"] == visit_id
     r(v + "/status", "PATCH", dict(status="InConsultation"), 403)
@@ -290,6 +300,7 @@ def workflow():
     later = p("appointments", "POST", book(tomorrow_slots[1]), 201)
     a(schedule, "PUT", [day(tomorrow, session(0, 60, 10, 4))])
     assert p("appointments/" + later["id"])["needsReschedule"]
+    assert clinic(tomorrow)["review"] == 1
     p("appointments/" + later["id"] + "/reschedule", "PATCH", dict(startTime=tomorrow_slots[2]["startTime"]))
     assert not p("appointments/" + later["id"])["needsReschedule"]
     a(path + "/leave", "POST", dict(startDate=str(tomorrow), endDate=str(tomorrow), reason="Demo"))

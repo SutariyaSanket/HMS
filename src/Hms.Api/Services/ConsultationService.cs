@@ -160,7 +160,7 @@ public sealed class ConsultationService(IMongoDatabase database, IAppointmentRep
 
     private static object Report(Investigation test) => new
     {
-        test.Id, test.AppointmentId, test.Name, status = test.ReleasedAt.HasValue ? "Released" : "Pending",
+        test.Id, test.AppointmentId, test.Name, test.CreatedAt, status = test.ReleasedAt.HasValue ? "Released" : "Pending",
         test.Result, test.ReleasedAt
     };
 

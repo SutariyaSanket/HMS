@@ -21,6 +21,7 @@ public sealed class WorkflowWriteFilter(IMongoDatabase db) : IAsyncActionFilter
             "Auth" when action == "Register" => "registration",
             "Users" when action == "SetActive" => "availability",
             "Invoices" when action == "Pay" => "availability",
+            "Emergency" when action == "Update" => "availability",
             "Doctors" or "Holidays" or "Departments" or "Appointments" => "availability",
             "MedicalRecords" or "Consultations" => "clinical",
             _ => null

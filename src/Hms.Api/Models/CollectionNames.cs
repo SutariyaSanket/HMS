@@ -6,6 +6,7 @@ public static class CollectionNames
     public const string Patients = "patients";
     public const string Departments = "departments";
     public const string Doctors = "doctors";
+    public const string EmergencyRequests = "emergencyRequests";
     public const string Appointments = "appointments";
     public const string MedicalRecords = "medicalRecords";
     public const string Prescriptions = "prescriptions";

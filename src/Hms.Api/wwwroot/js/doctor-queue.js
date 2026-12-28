@@ -240,13 +240,28 @@ async function loadConsultationHistory(appointment, patient, version) {
         : 'Patient details unavailable.';
     body.append(facts);
 
-    const [recordsResult, prescriptionsResult, reportsResult] = await Promise.allSettled([
-        api.get(`/patients/${encodeURIComponent(appointment.patientId)}/records?page=1&pageSize=20`),
-        api.get(`/patients/${encodeURIComponent(appointment.patientId)}/prescriptions?page=1&pageSize=20`),
-        api.get(`/patients/${encodeURIComponent(appointment.patientId)}/reports`)
+    const [recordsResult, prescriptionsResult, reportsResult, visitsResult] = await Promise.allSettled([
+        api.getAll(`/patients/${encodeURIComponent(appointment.patientId)}/records`),
+        api.getAll(`/patients/${encodeURIComponent(appointment.patientId)}/prescriptions`),
+        api.get(`/patients/${encodeURIComponent(appointment.patientId)}/reports`),
+        api.getAll('/appointments?patientId='+encodeURIComponent(appointment.patientId))
     ]);
 
     if (version !== doctorQueueState.loadVersion) return;
+    const timeline = [];
+    for (const visit of visitsResult.value?.items || []) {
+        timeline.push([visit.startTime, 'Visit · '+visit.status]);
+    }
+    for (const report of reportsResult.value || []) {
+        timeline.push([report.createdAt, 'Order · '+report.name+(report.releasedAt ? '' : ' · pending')]);
+        if (report.releasedAt) timeline.push([report.releasedAt, 'Result · '+report.name+' · '+report.result]);
+    }
+    const zone = doctorQueueState.timeZone;
+    const events = timeline.sort(([a],[b])=>Date.parse(b)-Date.parse(a))
+        .map(([when,text])=>formatDateInZone(when,zone)+' '+formatTimeInZone(when,zone)+' · '+text);
+    if (visitsResult.status === 'rejected' || reportsResult.status === 'rejected')
+        events.push('Some visits or orders could not be loaded. Refresh to retry.');
+    appendHistoryBlock(body,'Visit timeline · newest first',events,'No visits or orders.');
     const recordLines = recordsResult.status === 'fulfilled'
         ? (recordsResult.value.items || []).map((record) =>
             `${formatDateInZone(record.visitDate, doctorQueueState.timeZone)} · ` +
@@ -265,13 +280,6 @@ async function loadConsultationHistory(appointment, patient, version) {
     appendHistoryBlock(body, 'Previous prescriptions', prescriptionLines,
         prescriptionsResult.status === 'rejected' ? 'Could not load previous prescriptions.' : 'No previous prescriptions.');
 
-    const reportLines = reportsResult.status === 'fulfilled' && Array.isArray(reportsResult.value)
-        ? reportsResult.value.map((report) =>
-            `${report.name || 'Report'} · ${report.status || 'Pending'}` +
-            `${report.status === 'Released' && report.result ? ` · ${report.result}` : ' · result pending'}`)
-        : [];
-    appendHistoryBlock(body, 'Laboratory reports', reportLines,
-        reportsResult.status === 'rejected' ? 'Reports unavailable.' : 'No reports requested.');
 }
 
 async function loadConsultation(appointment) {
@@ -451,7 +459,23 @@ async function loadQueue(successMessage) {
     setMessage('queue-message', 'Loading queue...', 'loading');
 
     try {
-        const items = await api.get('/appointments/queue');
+        const [items, unfinished] = await Promise.all([
+            api.get('/appointments/queue'), api.getAll('/appointments?status=InConsultation')
+        ]);
+        const resume = document.getElementById('resume-visits');
+        resume.replaceChildren();
+        document.getElementById('unfinished-visits').hidden = !unfinished.items.length;
+        unfinished.items.forEach(visit => {
+            const open = document.createElement('button');
+            open.type = 'button';
+            open.className = 'button secondary';
+            open.textContent = 'Resume · '+visit.patientName+' · '+formatDateInZone(visit.startTime,doctorQueueState.timeZone);
+            open.addEventListener('click', async () => {
+                await toggleConsultation(visit);
+                document.getElementById('consultation-card').scrollIntoView({block:'start'});
+            });
+            resume.append(open);
+        });
         doctorQueueState.items = items;
 
         if (doctorQueueState.selected) {
@@ -591,6 +615,9 @@ async function signConsultation() {
         return;
     }
 
+    if (!await confirmDialog('Sign and release the summary for '+appointment.patientName+
+        '? This completes the visit. Any later correction requires an amendment.',
+        {title:'Review before signing', confirmLabel:'Sign and release', cancelLabel:'Keep editing'})) return;
     doctorQueueState.saving = true;
     const button = document.getElementById('sign-consultation');
     setBusy(button, true, 'Signing...');

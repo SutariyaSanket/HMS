@@ -7,6 +7,11 @@ public class Appointment : BaseDocument
 {
     public int Revision { get; set; }
 
+    [BsonIgnoreIfNull] public DateTime? EarlierRequestedAt { get; set; }
+    [BsonIgnoreIfNull] public DateTime? ReleasedSlotAt { get; set; }
+    [BsonIgnoreIfNull] public string? ReleasedSlotKey { get; set; }
+    [BsonIgnoreIfNull] public string? AcceptedSlotKey { get; set; }
+
     [BsonIgnoreIfNull] public string? FollowUpOfId { get; set; }
     [BsonIgnoreIfNull] public string? StatusChangedBy { get; set; }
     [BsonIgnoreIfNull] public string? TokenKey { get; set; }

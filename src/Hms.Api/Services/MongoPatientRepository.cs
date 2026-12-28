@@ -101,6 +101,8 @@ public class MongoPatientRepository : IPatientRepository
 
         var pattern = new BsonRegularExpression(System.Text.RegularExpressions.Regex.Escape(search.Trim()), "i");
 
+        if (ObjectId.TryParse(search.Trim(), out _))
+            return Builders<Patient>.Filter.Eq(patient => patient.Id, search.Trim());
         return Builders<Patient>.Filter.Or(
             Builders<Patient>.Filter.Regex(patient => patient.FullName, pattern),
             Builders<Patient>.Filter.Regex(patient => patient.Phone, pattern),

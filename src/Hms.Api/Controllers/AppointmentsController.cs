@@ -170,6 +170,21 @@ public class AppointmentsController : ControllerBase
         return Ok(await doctors.GetSlotsAsync(visit.DoctorId, date, visit.Id));
     }
 
+    [Authorize(Roles = Roles.Patient)]
+    [HttpPut("{id}/earlier")]
+    public async Task<IActionResult> EarlierPreference(string id, [FromBody] EarlierPreference input,
+        [FromServices] EarlierSlotService offers)
+    {
+        await offers.SetAsync(CurrentUser(), id, input.Enabled);
+        return NoContent();
+    }
+
+    [Authorize(Roles = Roles.Patient)]
+    [HttpPost("{id}/earlier/accept")]
+    public async Task<IActionResult> AcceptEarlier(string id, [FromBody] AcceptEarlierRequest input,
+        [FromServices] EarlierSlotService offers) =>
+        Ok(await offers.AcceptAsync(CurrentUser(), id, input.Key));
+
     [HttpPatch("{id}/reschedule")]
     [Authorize(Roles = Roles.Receptionist + "," + Roles.Admin + "," + Roles.Patient)]
     public async Task<ActionResult<AppointmentDto>> RescheduleAsync(

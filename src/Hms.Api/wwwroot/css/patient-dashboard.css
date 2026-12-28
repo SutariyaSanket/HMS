@@ -80,14 +80,6 @@
     margin-bottom: 18px;
 }
 
-.next-visit-card {
-    border-left: 5px solid var(--primary, #215d4a);
-}
-
-.next-visit-grid {
-    margin: 12px 0 16px;
-}
-
 .patient-facilities {
     margin: 18px 0 22px;
 }
@@ -270,3 +262,137 @@
 #next-visit-reference, #upcoming-visits li {
     overflow-wrap: anywhere;
 }
+
+#visit-panel {
+    --visit-ink: #123c43;
+    --teal: #006960;
+    background: linear-gradient(105deg, #fff 58%, #edf9f7);
+    border: 1px solid #cce2dd;
+    border-radius: 20px;
+    box-shadow: 0 8px 24px #114b4910;
+    color: var(--visit-ink);
+    padding: clamp(16px, 2vw, 26px);
+    overflow-wrap: anywhere;
+}
+.visit-bar, .visit-footer, .visit-actions, .visit-warning {
+    display: flex;
+    align-items: center;
+    gap: 8px 18px;
+    flex-wrap: wrap;
+}
+.visit-bar h2 { margin: 0 auto 0 0; font-size: 1.28rem; }
+.visit-bar select { max-width: 100%; width: min(22rem,100%); min-width: 0; text-overflow: ellipsis; }
+.visit-info { display: flex; gap: clamp(14px,2vw,24px); align-items: center; margin-top: 16px; }
+.visit-token {
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 4px;
+    flex: 0 0 clamp(108px,12vw,150px);
+    min-height: 130px;
+    background: #006960;
+    color: white;
+    padding: 12px 6px;
+    border-radius: 16px;
+    font-size: .88rem;
+    font-weight: 600;
+}
+.visit-token strong { font-size: clamp(2.25rem,4vw,3.65rem); line-height: 1; font-variant-numeric: tabular-nums; }
+.visit-facts { min-width: 0; }
+.visit-facts h3 { font-size: clamp(1.15rem,2vw,1.55rem); margin: 6px 0; color: var(--visit-ink); }
+.visit-facts p { margin: 4px 0; line-height: 1.45; }
+.visit-when { font-weight: 650; }
+.visit-reference, .visit-footer { color: #496367; font-size: .85rem; }
+.visit-status { font-size: .85rem; color: #005f56; font-weight: 700; background: #ddf5ef; padding: 4px 10px; border-radius: 20px; }
+.visit-progress { list-style: none; display: grid; grid-template-columns: repeat(4,1fr); gap: 5px; padding: 0; margin: 18px 0; }
+.visit-progress li { color: #506367; border-top: 5px solid #d8e6e5; padding-top: 7px; font-size: .85rem; }
+.visit-progress .reached { color: var(--teal); border-color: var(--teal); }
+.visit-progress [aria-current] { font-weight: 750; }
+.visit-note { color: #1e4f54; margin: 10px 0; line-height: 1.6; }
+.visit-footer { justify-content: flex-end; margin-bottom: -10px; }
+.visit-actions { margin-top: 12px; }
+#visit-panel .visit-main { background: var(--teal); color: #fff; border: 0; border-radius: 11px; }
+#visit-panel .visit-main:hover { background: #004f49; }
+#visit-panel .link-button { display: inline-flex; align-items: center; color: #035c57; font-weight: 600; }
+#visit-panel :is(button,a,select) { min-height: 44px; }
+.visit-warning { background: #fff4dc; color: #78400b; border-radius: 12px; padding: 10px 14px; margin-top: 10px; }
+#visit-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.patient-dashboard :is(button,a,select,[tabindex]):focus-visible { outline: 3px solid #006f93; outline-offset: 3px; }
+.patient-dashboard :is([id^="summary-"],button,a,select) { scroll-margin-block: 95px 20px; }
+@media (max-width: 560px) {
+    .visit-info { align-items: flex-start; }
+    .visit-token { flex-basis: 82px; min-height: 96px; font-size: .8rem; text-align: center; }
+    .visit-facts p { font-size: .88rem; }
+    .visit-progress { grid-template-columns: repeat(2,1fr); gap: 10px; }
+    .visit-actions .visit-main { width: 100%; }
+    .visit-actions { justify-content: space-between; }
+}
+
+.visit-language {
+    display: inline-flex;
+    border-radius: 12px;
+    background: #e0efec;
+    padding: 3px;
+}
+.visit-language button {
+    cursor: pointer;
+    font: inherit;
+    font-size: .91rem;
+    font-weight: 650;
+    border-radius: 10px;
+    padding: 0 14px;
+    background: transparent;
+    color: #194740;
+    border: 0;
+}
+.visit-language [aria-pressed="true"] { background: white; box-shadow: 0 1px 4px #123c4324; }
+.patient-dashboard :lang(gu) {
+    font-family: "Noto Sans Gujarati", "Gujarati Sangam MN", Shruti, system-ui, sans-serif;
+    line-height: 1.65;
+}
+.patient-dashboard .patient-welcome a { background: #006960; }
+.patient-dashboard .patient-shortcuts a { min-width: 0; overflow-wrap: anywhere; }
+.patient-dashboard .patient-shortcuts svg { color: #006960; }
+.patient-dashboard .patient-welcome { margin-bottom: 14px; }
+.patient-dashboard .topbar-menu-btn { min-width: 44px; min-height: 44px; }
+@media (max-width: 560px) {
+    .patient-dashboard .patient-shortcuts { grid-template-columns: 1fr 1fr; gap: 9px; }
+    .patient-dashboard .patient-shortcuts a { flex-direction: column; justify-content: center; text-align: center; padding: 12px 6px; font-size: .92rem; }
+    .patient-dashboard .patient-welcome a { width: auto; background: transparent; color: #006960; padding: 0; }
+    .patient-dashboard .patient-welcome { gap: 5px; }
+    .patient-dashboard .topbar-user { display: none; }
+    .patient-dashboard .visit-bar { gap: 10px; }
+    .visit-language button { padding: 0 10px; }
+    .visit-bar select { width: 100%; }
+    .visit-footer { justify-content: space-between; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .patient-dashboard *, .patient-dashboard *::before, .patient-dashboard *::after {
+        animation: none !important;
+        transition: none !important;
+        scroll-behavior: auto;
+    }
+}
+
+.patient-dashboard .app-content { background: #eff5f5; }
+.patient-dashboard .patient-welcome h1 { letter-spacing: -.02em; }
+.patient-dashboard .patient-welcome p { margin: 4px 0; }
+.patient-dashboard .patient-shortcuts a { background: white; border-color: #cedfdf; }
+.patient-dashboard .sidebar-nav .nav-link.active { background: #d8f1eb; color: #005148; }
+#visit-panel :lang(gu) { line-height: 1.55; }
+@media (max-width: 560px) {
+    .visit-footer { margin-top: 5px; }
+    .visit-facts p { font-size: .82rem; }
+    .visit-info { gap: 12px; }
+    .visit-token { flex-basis: 74px; }
+    .visit-bar h2 { font-size: 1.1rem; }
+    .visit-language button { padding: 0 7px; font-size: .82rem; }
+    .patient-dashboard .patient-welcome h1 { font-size: 1.24rem; }
+    .patient-dashboard .patient-welcome p { font-size: .88rem; }
+}
+
+.earlier-choice { border-top: 1px solid #cedfdf; margin-top: 12px; }
+.earlier-choice span { margin-right: 18px; }
+.earlier-choice.has-offer { padding: 16px; border: 1px solid #a2d3c9; background: #edf9f4; border-radius: 14px; }
+.earlier-choice p { margin: 6px 0; font-size: .94rem; }
+.earlier-choice small { display: block; margin-top: 8px; }

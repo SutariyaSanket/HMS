@@ -212,6 +212,44 @@
     }
 }
 
+/* Keep the controls off all artwork, including shorter and wider banners.
+   Login pages already have their own control row in login-showcase.css. */
+:is(.hospital-home, .patient-dashboard) .hero {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    row-gap: .4rem;
+}
+
+:is(.hospital-home, .patient-dashboard) .hero-track { grid-column: 1 / -1; }
+:is(.hospital-home, .patient-dashboard) .arrows { display: contents; }
+
+:is(.hospital-home, .patient-dashboard) .arrows button {
+    grid-row: 2;
+    width: 2.5rem;
+    height: 2.5rem;
+    margin: .25rem clamp(.25rem, 2cqw, 1.5rem);
+    border-radius: 50%;
+}
+
+:is(.hospital-home, .patient-dashboard) .previous { grid-column: 1; }
+:is(.hospital-home, .patient-dashboard) .next { grid-column: 3; }
+:is(.hospital-home, .patient-dashboard) .hero-controls {
+    grid-area: 2 / 2;
+    justify-self: center;
+    position: static;
+    transform: none;
+    padding: 0;
+    margin: 0;
+    max-width: 100%;
+}
+
+@container (max-width: 360px) {
+    :is(.hospital-home, .patient-dashboard) .dots button { width: 6cqw; }
+    :is(.hospital-home, .patient-dashboard) .dots button::before { max-width: 90%; }
+    :is(.hospital-home, .patient-dashboard) .playback { margin-right: 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .hero *,
     .hero *::before {

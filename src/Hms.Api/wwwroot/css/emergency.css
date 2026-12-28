@@ -1,0 +1,98 @@
+/* Keep urgent actions outside the rotating artwork on both narrow and wide screens. */
+.patient-dashboard .patient-shortcuts { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+#emergency-open {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 52px;
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+    padding: 14px;
+    background: #b32036;
+    color: white;
+    border: none;
+    border-radius: 14px;
+    text-align: start;
+    font: inherit;
+    font-weight: 650;
+    line-height: 1.25;
+    cursor: pointer;
+}
+#emergency-open svg { color: white; }
+#emergency-open:hover { background: #94182b; }
+#emergency-open:focus-visible, .emergency-panel :focus-visible {
+    outline: 3px solid #116e86;
+    outline-offset: 3px;
+}
+.emergency-panel {
+    margin-bottom: 20px;
+    border-top: 3px solid #b32036;
+    background: white;
+    overflow-wrap: anywhere;
+    scroll-margin-top: 5rem;
+}
+.emergency-panel h2 { margin: 0; font-size: 1.2rem; }
+.emergency-panel p { margin: .65rem 0; }
+.emergency-panel p:empty { display: none; }
+.emergency-panel :is(a.button, button, select, input:not([type=checkbox])) { min-height: 44px; }
+.emergency-panel .button { max-width: 100%; white-space: normal; }
+.em-row, .em-warning, .em-actions, .em-check {
+    display: flex;
+    align-items: center;
+    gap: .5rem .85rem;
+    flex-wrap: wrap;
+}
+.em-warning {
+    background: #fff2f2;
+    color: #861b2a;
+    padding: .9rem;
+    border-radius: 12px;
+    margin-top: .75rem;
+}
+.em-warning strong { flex: 1 1 24rem; }
+.em-warning .button { text-decoration: none; }
+.em-row > :last-child { margin-left: auto; }
+#em-count { color: #961a2b; background: #fff0f1; padding: .35rem .7rem; border-radius: 2rem; }
+#em-result { font-weight: 600; }
+#em-updated, .em-meta, #em-result { font-size: .9rem; }
+.em-meta { color: #536574; }
+.emergency-panel [data-tone=error] { color: #961a2b; }
+#emergency-form { margin: .6rem 0; grid-template-columns: minmax(0, 1fr); }
+#emergency-form label { margin-top: 0; }
+.em-fields {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.35fr;
+    gap: .75rem;
+    margin: .4rem 0;
+}
+.em-fields label, .em-fields :is(select, input), .em-actions select { min-width: 0; width: 100%; }
+.em-fields label { display: grid; gap: .35rem; }
+.em-check { margin-bottom: .8rem; }
+.em-check input { width: 20px; height: 20px; }
+#em-lookup { margin-top: .75rem; padding: 1rem; border-radius: 12px; background: #f2f8f8; }
+#em-search { flex: 1 1 14rem; min-width: 0; }
+#em-matches button { display: block; text-align: left; }
+#em-list {
+    max-height: min(50vh, 28rem);
+    overflow: auto;
+    scrollbar-gutter: stable;
+}
+#em-list article { border-top: 1px solid #d9e4e6; padding: .85rem .25rem; }
+#em-list article p { margin: .25rem 0; }
+#em-list article[data-pending] > strong { color: #961a2b; }
+.em-actions { margin-top: .6rem; gap: .5rem; }
+.em-actions select { max-width: 17rem; }
+.em-actions .em-arrive { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; max-width: 100%; }
+.em-arrive select { width: auto; flex: 1; }
+@media (max-width: 1100px) {
+    .patient-dashboard .patient-shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .patient-dashboard .patient-shortcuts > :last-child { grid-column: 1 / -1; justify-content: center; }
+}
+@media (max-width: 760px) {
+    #emergency-open { flex-direction: column; justify-content: center; text-align: center; padding: 12px 6px; font-size: .92rem; }
+    .em-fields { grid-template-columns: minmax(0, 1fr); }
+    .em-actions > :is(button, select), .em-warning .button { flex: 1 1 auto; max-width: 100%; }
+    .em-actions .em-arrive, .em-arrive :is(select, button) { width: 100%; flex: 1 1 100%; max-width: 100%; }
+    #em-new { margin: 0; }
+}

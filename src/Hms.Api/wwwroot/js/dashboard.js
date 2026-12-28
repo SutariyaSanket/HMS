@@ -205,7 +205,71 @@ function renderOperations(operations) {
     tiles.hidden = false;
 }
 
+let operationsVersion = 0;
+async function loadClinics(query, version) {
+    const body = document.getElementById('clinic-rows');
+    const detail = document.getElementById('clinic-times');
+    const table = document.getElementById('clinic-table');
+    table.hidden = detail.hidden = true;
+    body.replaceChildren();
+    setMessage('clinics-state','Checking queues and appointment capacity…','loading');
+    try {
+        const { date, clinics } = await api.get('/dashboard/clinics'+query);
+        if (version !== operationsVersion) return;
+        for (const clinic of clinics) {
+            const row = body.insertRow();
+            const label = [clinic.doctor,clinic.department].filter(Boolean).join(' · ');
+            row.insertCell().textContent = label;
+            const countCell = (count, description, filter) => {
+                const cell = row.insertCell();
+                if (!count) {
+                    cell.textContent = '0';
+                    return;
+                }
+                const link = document.createElement(filter ? 'a' : 'button');
+                link.textContent = String(count);
+                link.className = 'clinic-count';
+                link.setAttribute('aria-label', count+' '+description+' · '+label);
+                if (filter) {
+                    link.href = '/pages/appointments.html?' + new URLSearchParams({date,doctorId:clinic.doctorId,...filter});
+                } else {
+                    link.type = 'button';
+                    link.setAttribute('aria-controls','clinic-times');
+                    link.addEventListener('click', () => {
+                        const title = document.createElement('h4');
+                        title.textContent = label+' · '+date;
+                        const note = document.createElement('p');
+                        note.textContent = 'Open places · '+count+'. Available starting times may share session capacity.';
+                        const times = document.createElement('div');
+                        times.className = 'actions-row';
+                        for (const start of clinic.times) {
+                            const time = document.createElement('a');
+                            time.className = 'button secondary';
+                            time.href = '/pages/book-appointment.html?'+new URLSearchParams({doctorId:clinic.doctorId,date,start});
+                            time.textContent = formatTimeInZone(start,operationsZone);
+                            times.append(time);
+                        }
+                        detail.replaceChildren(title,note,times);
+                        detail.hidden = false;
+                        detail.focus();
+                    });
+                }
+                cell.append(link);
+            };
+            countCell(clinic.waiting,'checked in',{status:'CheckedIn'});
+            countCell(clinic.openings,'open places');
+            countCell(clinic.review,'needing review',{needsReschedule:'true'});
+        }
+        table.hidden = !clinics.length;
+        setMessage('clinics-state', clinics.length ? '' : 'No waiting patients, open places or schedule changes for this day.', 'empty');
+    } catch (error) {
+        if (version === operationsVersion) setMessage('clinics-state','Could not load clinics. Select Show day to retry.', 'error');
+    }
+}
+
+let operationsZone = 'Asia/Kolkata';
 async function loadOperations() {
+    const version = ++operationsVersion;
     const date = document.getElementById('operations-date').value;
     document.getElementById('operations-loading').hidden = false;
     document.getElementById('operations-error').hidden = true;
@@ -214,9 +278,11 @@ async function loadOperations() {
 
     try {
         const query = date ? `?date=${encodeURIComponent(date)}` : '';
+        loadClinics(query, version);
         const operations = await api.get(`/dashboard/operations${query}`);
-        renderOperations(operations);
+        if (version === operationsVersion) renderOperations(operations);
     } catch (error) {
+        if (version !== operationsVersion) return;
         document.getElementById('operations-loading').hidden = true;
         const errorEl = document.getElementById('operations-error');
         errorEl.textContent = error.message;
@@ -485,6 +551,7 @@ async function initDashboardPage() {
         // Fall back to default clinic timezone if config lookup fails
     }
 
+    operationsZone = timeZone;
     renderHeaderDate(timeZone);
     const todayIso = dateValueInZone(new Date(), timeZone);
 

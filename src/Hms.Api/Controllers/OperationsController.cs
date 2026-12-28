@@ -38,6 +38,46 @@ public class OperationsController(IMongoDatabase db, SlotService slots, TimeProv
         };
     }
 
+    [HttpGet("dashboard/clinics")]
+    public async Task<object> Clinics([FromQuery] string? date = null)
+    {
+        date ??= slots.GetClinicDate(clock.GetUtcNow().UtcDateTime).ToString("yyyy-MM-dd");
+        var (from, to) = slots.ParseDay(date);
+        var day = slots.GetClinicDate(from);
+        var visits = await db.GetCollection<Appointment>(CollectionNames.Appointments)
+            .Find(x => x.StartTime >= from && x.StartTime < to)
+            .Project(x => new { x.DoctorId, x.Status, x.NeedsReschedule }).ToListAsync();
+        var departments = await db.GetCollection<Department>(CollectionNames.Departments)
+            .Find(FilterDefinition<Department>.Empty).Project(x => new { x.Id, x.Name, x.IsActive }).ToListAsync();
+        var doctors = await db.GetCollection<Doctor>(CollectionNames.Doctors)
+            .Find(FilterDefinition<Doctor>.Empty).SortBy(x => x.FullName).ToListAsync();
+        var clinics = new List<ClinicLoad>();
+        foreach (var doctor in doctors)
+        {
+            var dept = departments.Find(x => x.Id == doctor.DepartmentId);
+            var rows = visits.Where(x => x.DoctorId == doctor.Id).ToList();
+            var waiting = rows.Count(x => x.Status == AppointmentStatuses.CheckedIn);
+            var review = rows.Count(x => x.NeedsReschedule &&
+                x.Status is AppointmentStatuses.Scheduled or AppointmentStatuses.CheckedIn or AppointmentStatuses.Rescheduled);
+            var places = 0;
+            DateTime[] times = [];
+            if (doctor.IsActive && dept?.IsActive == true && doctor.DepartmentCode != "EMR" &&
+                doctor.Availability.Any(x => x.DayOfWeek == (int)day.DayOfWeek))
+            {
+                var inventory = await slots.InventoryAsync(doctor, day);
+                places = inventory.Places;
+                times = inventory.Slots.Where(s => s.Status == "Available").Select(s => s.StartTime).ToArray();
+            }
+            if (waiting + review + places > 0)
+                clinics.Add(new(doctor.Id, doctor.FullName, dept?.Name, waiting, review, places, times));
+        }
+        return new { date, clinics = clinics.OrderByDescending(c => c.Waiting)
+            .ThenByDescending(c => c.Review).ThenByDescending(c => c.Openings) };
+    }
+
+    private record ClinicLoad(string DoctorId, string Doctor, string? Department,
+        int Waiting, int Review, int Openings, DateTime[] Times);
+
     [HttpGet("audit")]
     public async Task<PagedResult<AuditEntry>> Audit([FromQuery] int page = 1, [FromQuery] int pageSize = 20)
     {

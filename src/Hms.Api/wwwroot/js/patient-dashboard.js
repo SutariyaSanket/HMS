@@ -2,8 +2,7 @@ const patientDashboardState = {
     timeZone: 'Asia/Kolkata',
     patient: null,
     appointments: [],
-    invoices: [],
-    nextVisit: null
+    invoices: []
 };
 
 function pdElement(tag, className, text) {
@@ -87,89 +86,6 @@ function badgeForAppointment(appointment) {
         appointment.needsReschedule ? 'Rescheduled' : appointment.status);
 }
 
-async function renderNextVisit(items) {
-    const message = document.getElementById('next-visit-message');
-    const content = document.getElementById('next-visit-content');
-    const sorted = [...items].sort((a, b) => new Date(a.startTime) - new Date(b.startTime));
-    const next = sorted[0] || null;
-    patientDashboardState.nextVisit = next;
-
-    if (!next) {
-        setMessage('next-visit-message', 'You have no upcoming visit. Book an appointment when you are ready.', 'empty');
-        content.hidden = true;
-        return;
-    }
-
-    setMessage('next-visit-message', '', '');
-    content.hidden = false;
-    document.getElementById('next-visit-doctor').textContent = next.doctorName || '—';
-    document.getElementById('next-visit-date').textContent =
-        formatDateInZone(next.startTime, patientDashboardState.timeZone);
-    document.getElementById('next-visit-time').textContent =
-        `${formatTimeInZone(next.startTime, patientDashboardState.timeZone)} – ` +
-        `${formatTimeInZone(next.endTime, patientDashboardState.timeZone)}`;
-    document.getElementById('next-visit-reference').textContent = next.id || '—';
-    document.getElementById('next-visit-token').textContent = next.tokenNumber || 'Pending';
-    const statusHost = document.getElementById('next-visit-status');
-    statusHost.replaceChildren(badgeForAppointment(next));
-    document.getElementById('next-visit-reason').textContent = next.reason || '—';
-    document.getElementById('next-visit-department').textContent = '—';
-
-    if (next.doctorId) {
-        api.get(`/doctors/${encodeURIComponent(next.doctorId)}`).then((doctor) => {
-            if (patientDashboardState.nextVisit?.id !== next.id) return;
-            document.getElementById('next-visit-department').textContent =
-                doctor.departmentName || doctor.specialization || '—';
-        }).catch(() => {});
-    }
-
-    const actions = document.getElementById('next-visit-actions');
-    actions.replaceChildren();
-
-    const slip = pdElement('button', 'button', 'Print visit slip');
-    slip.type = 'button';
-    slip.addEventListener('click', async () => {
-        setBusy(slip, true, 'Preparing...');
-        try {
-            await printProtectedText(
-                `/appointments/${encodeURIComponent(next.id)}/slip`,
-                'Booking slip');
-        } catch (error) {
-            showToast(error.message, 'error');
-        } finally {
-            setBusy(slip, false);
-        }
-    });
-    actions.append(slip);
-
-    if (['Scheduled', 'Rescheduled'].includes(next.status)) {
-        const reschedule = pdElement('a', 'button secondary', 'Reschedule or cancel');
-        reschedule.href = '/pages/appointments.html';
-        actions.append(reschedule);
-
-        const cancel = pdElement('button', 'button secondary', 'Cancel appointment');
-        cancel.type = 'button';
-        cancel.addEventListener('click', async () => {
-            const confirmed = await confirmDialog(
-                `Cancel appointment with ${next.doctorName || 'the doctor'} on ` +
-                `${formatDateInZone(next.startTime, patientDashboardState.timeZone)}?`,
-                { danger: true, confirmLabel: 'Cancel appointment', cancelLabel: 'Keep' });
-            if (!confirmed) return;
-            setBusy(cancel, true, 'Cancelling...');
-            try {
-                await api.delete(
-                    `/appointments/${encodeURIComponent(next.id)}?reason=Patient%20cancelled`);
-                showToast('Appointment cancelled.');
-                await loadPatientDashboard();
-            } catch (error) {
-                showToast(error.message, 'error');
-                setBusy(cancel, false);
-            }
-        });
-        actions.append(cancel);
-    }
-}
-
 function summaryDoctorName(summary, appointment) {
     return summary.doctorName || summary.doctor || appointment?.doctorName || 'Doctor';
 }
@@ -244,6 +160,8 @@ function renderReleasedSummaries(summaries, appointmentsById) {
         .sort((a, b) => new Date(b.signedAt || 0) - new Date(a.signedAt || 0))
         .forEach(({ summary, appointment }) => {
             const item = pdElement('li');
+            item.id = 'summary-' + appointment.id;
+            item.tabIndex = -1;
             const doctor = summaryDoctorName(summary, appointment);
             item.append(pdElement('h3', '', `${summary.diagnosis || 'Visit summary'} · ${doctor}`));
             item.append(pdElement(
@@ -455,6 +373,7 @@ async function loadPatientDashboard() {
 
         const patient = await api.get('/patients/me');
         patientDashboardState.patient = patient;
+        startEmergencyPanel(patient);
 
         const [appointmentsResult, invoicesResult] = await Promise.allSettled([
             api.getAll('/appointments'),
@@ -470,7 +389,7 @@ async function loadPatientDashboard() {
         const upcoming = appointments.filter(pdIsUpcoming).sort(
             (a, b) => new Date(a.startTime) - new Date(b.startTime));
         renderUpcomingVisits(upcoming);
-        await renderNextVisit(upcoming);
+
         renderPatientBills(invoices);
 
         const appointmentById = new Map(appointments.map((item) => [item.id, item]));
@@ -539,15 +458,12 @@ async function initPatientDashboard() {
         return;
     }
 
-    document.getElementById('patient-greeting').textContent =
-        `Welcome, ${user.fullName || 'Patient'}`;
-
     const hero = document.getElementById('patient-banners');
     if (hero && typeof initHospitalCarousel === 'function' && hero.dataset.initialized !== 'true') {
         initHospitalCarousel(hero);
     }
 
-    await loadPatientDashboard();
+    await startVisitPanel();
 }
 
 document.addEventListener('DOMContentLoaded', initPatientDashboard);

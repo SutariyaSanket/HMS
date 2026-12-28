@@ -164,6 +164,43 @@ public class SlotStatusTests
     }
 
     [Fact]
+    public async Task InventoryDistinguishesAvailableTimesFromPlacesInASharedSession()
+    {
+        _schedules.Setup(repository => repository.FindAsync(DoctorId, (int)TestDate.DayOfWeek))
+            .ReturnsAsync(new DoctorSchedule
+            {
+                DoctorId = DoctorId, DayOfWeek = (int)TestDate.DayOfWeek,
+                Sessions = [new() { Start = "09:00", End = "11:00", SlotMinutes = 30, MaxPatients = 2 }]
+            });
+        Book(new Appointment
+        {
+            DoctorId = DoctorId, StartTime = Local("09:00"), EndTime = Local("09:30"),
+            Status = AppointmentStatuses.CheckedIn
+        });
+
+        var inventory = await CreateService().InventoryAsync(CreateDoctor(), TestDate);
+        Assert.Equal(3, inventory.Slots.Count(x => x.Status == "Available"));
+        Assert.Equal(1, inventory.Places);
+    }
+
+    [Fact]
+    public void ReleaseOnlyPublishesForEligibleFutureBookings()
+    {
+        var now = Local("08:00");
+        var visit = new Appointment { StartTime = now.AddHours(4), EarlierRequestedAt = now };
+        EarlierSlotService.Release(visit, now);
+        Assert.NotNull(visit.ReleasedSlotKey);
+        Assert.Equal(now, visit.ReleasedSlotAt);
+        Assert.Null(visit.EarlierRequestedAt);
+        Assert.False(EarlierSlotService.Eligible(visit, visit.StartTime));
+        visit.NeedsReschedule = true;
+        Assert.False(EarlierSlotService.Eligible(visit, now));
+        var walkIn = new Appointment { StartTime = visit.StartTime, Type = AppointmentTypes.WalkIn };
+        EarlierSlotService.Release(walkIn, now);
+        Assert.Null(walkIn.ReleasedSlotKey);
+    }
+
+    [Fact]
     public async Task ReschedulingUsesOnePlaceButRetainsTheOriginalTimeUntilTheMove()
     {
         Book(new Appointment

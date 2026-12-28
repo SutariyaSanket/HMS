@@ -1,10 +1,11 @@
 const receptionState = {
     patient: null,
+    emergencyRegistration: null,
     selectedSlot: null,
     timeZone: 'Asia/Kolkata',
     doctors: [],
     duplicateTimer: 0,
-    searching: false,
+    searchVersion: 0,
     appointments: [],
     invoicesByAppointment: new Map(),
     bucket: 'expected',
@@ -109,7 +110,7 @@ function renderPatientResults(items) {
         const select = document.createElement('button');
         select.type = 'button';
         select.className = 'button secondary';
-        select.textContent = 'Select';
+        select.textContent = 'Select for booking';
         select.addEventListener('click', () => {
             setSelectedPatient(patient);
             renderPatientResults(items);
@@ -121,11 +122,12 @@ function renderPatientResults(items) {
 }
 
 async function searchPatients(query) {
-    if (receptionState.searching) {
+    const version = ++receptionState.searchVersion;
+    document.getElementById('patient-results').replaceChildren();
+    if (!query) {
+        setMessage('patient-search-message', 'Search existing records before registering a walk-in.', '');
         return;
     }
-
-    receptionState.searching = true;
     setMessage('patient-search-message', 'Searching patients...', 'loading');
 
     try {
@@ -134,11 +136,18 @@ async function searchPatients(query) {
             params.set('search', query);
         }
         const result = await api.get(`/patients?${params.toString()}`);
-        renderPatientResults(result.items || []);
+        if (version !== receptionState.searchVersion) return;
+        if (!result.items.length && /^[a-f0-9]{24}$/i.test(query)) {
+            const visits = await api.get('/appointments?search='+encodeURIComponent(query)+'&pageSize=1');
+            if (visits.items.length) {
+                const patient = await api.get('/patients/'+encodeURIComponent(visits.items[0].patientId));
+                if (version !== receptionState.searchVersion) return;
+                result.items.push(patient);
+            }
+        }
+        renderPatientResults(result.items);
     } catch (error) {
-        setMessage('patient-search-message', error.message, 'error');
-    } finally {
-        receptionState.searching = false;
+        if (version === receptionState.searchVersion) setMessage('patient-search-message', error.message, 'error');
     }
 }
 
@@ -152,7 +161,9 @@ async function checkDuplicatePhone(phone) {
     }
 
     try {
-        const result = await api.get(`/patients?search=${encodeURIComponent(phone.trim())}`);
+        const result = receptionState.emergencyRegistration
+            ? { items: await api.post('/emergency-requests/lookup', { search: phone.trim() }) }
+            : await api.get(`/patients?search=${encodeURIComponent(phone.trim())}`);
         if (document.getElementById('reg-phone').value.trim() !== phone.trim()) return;
         const digits = value => value.replace(/\D/g, '').slice(-10);
         const existing = result.items.find(item => digits(item.phone || '') === digits(phone));
@@ -220,10 +231,18 @@ async function registerPatient(event) {
     try {
         const patient = await api.post('/patients', payload);
         setSelectedPatient(patient);
-        showToast(`Patient registered: ${patient.fullName} (${patient.uhid})`);
         form.reset();
         document.getElementById('register-details').open = false;
-        await searchPatients(patient.phone);
+        if (receptionState.emergencyRegistration) {
+            receptionState.emergencyRegistration(patient);
+            receptionState.emergencyRegistration = null;
+            return;
+        }
+        showToast(`Patient registered: ${patient.fullName} (${patient.uhid})`);
+        document.getElementById('appointment-search').value = patient.phone;
+        receptionState.search = patient.phone;
+        document.getElementById('desk-title').textContent = 'Matching appointments';
+        await Promise.all([searchPatients(patient.phone),loadTodayAppointments()]);
     } catch (error) {
         showFormError(errorEl, error.message);
     } finally {
@@ -252,6 +271,7 @@ async function loadDepartments() {
 async function loadDoctors() {
     const result = await api.getAll('/doctors');
     receptionState.doctors = result.items.filter(doctor => doctor.isActive !== false);
+    document.dispatchEvent(new Event('desk-doctors'));
 
     const walkin = document.getElementById('walkin-doctor');
     const placeholder = document.createElement('option');
@@ -654,12 +674,13 @@ function renderTodayAppointments(items) {
         slip.addEventListener('click', () => printSlip(appointment));
         actionCell.append(slip);
 
+        const link = '/pages/appointments.html?search='+encodeURIComponent(appointment.id);
         if (['Scheduled', 'Rescheduled'].includes(appointment.status)) {
-            if (appointment.needsReschedule) {
+            if (appointment.needsReschedule || appointmentDate !== today) {
                 const review = document.createElement('a');
                 review.className = 'button secondary';
-                review.href = `/pages/appointments.html?needsReschedule=true`;
-                review.textContent = 'Review & reschedule';
+                review.href = link;
+                review.textContent = appointment.needsReschedule ? 'Review & reschedule' : 'Manage booking';
                 actionCell.append(review);
             } else if (appointmentDate === today) {
                 const checkin = document.createElement('button');
@@ -675,9 +696,27 @@ function renderTodayAppointments(items) {
             cancel.className = 'link-button danger';
             cancel.textContent = 'Cancel';
             cancel.addEventListener('click', () => cancelAppointment(appointment));
-            actionCell.append(cancel);
+            if (Date.parse(appointment.startTime) - Date.now() >= 7200000) actionCell.append(cancel);
         }
 
+        if (appointment.status === 'CheckedIn' || appointment.status === 'InConsultation') {
+            actionCell.prepend(document.createTextNode(appointment.needsReschedule ? 'Review required · '
+                : appointment.status === 'CheckedIn' ? 'Awaiting doctor · ' : 'Consultation underway · '));
+            if (appointment.needsReschedule) {
+                const move = document.createElement('a');
+                move.href = link;
+                move.textContent = 'Reschedule';
+                actionCell.append(move);
+            }
+        }
+        if (['Cancelled','NoShow'].includes(appointment.status)) {
+            const again = document.createElement('a');
+            again.href = '/pages/book-appointment.html?'+new URLSearchParams({
+                patientId:appointment.patientId,doctorId:appointment.doctorId
+            });
+            again.textContent = 'Book again';
+            actionCell.append(again);
+        }
         if (appointment.status === 'Completed') {
             invoiceActionCell(appointment, actionCell);
         }
@@ -700,8 +739,8 @@ async function checkInAppointment(appointment, button) {
         syncBucketTabs();
         await loadTodayAppointments();
     } catch (error) {
-        setMessage('today-message', error.message, 'error');
         await loadTodayAppointments();
+        setMessage('today-message', error.message, 'error');
     } finally {
         setBusy(button, false);
     }
@@ -832,20 +871,25 @@ async function initReceptionPage() {
         // default
     }
 
+    startEmergencyPanel();
     const dateInput = document.getElementById('book-date');
     await enhanceClinicDateInput(dateInput);
     dateInput.min = todayClinicIso();
 
-    document.getElementById('patient-search').addEventListener('input', (event) => {
-        window.clearTimeout(receptionState.searchTimer);
-        receptionState.searchTimer = window.setTimeout(
-            () => searchPatients(event.target.value.trim()), 250);
-    });
-
     document.getElementById('appointment-search').addEventListener('input', (event) => {
         window.clearTimeout(receptionState.searchTimer);
+        setSelectedPatient(null);
+        receptionState.appointments = [];
+        receptionState.lastAutoSearch = '';
+        receptionState.searchVersion++;
+        receptionState.loadToken++;
+        document.getElementById('patient-results').replaceChildren();
+        document.getElementById('today-table').hidden = true;
         receptionState.searchTimer = window.setTimeout(() => {
             receptionState.search = event.target.value.trim();
+            document.getElementById('desk-title').textContent = receptionState.search
+                ? 'Matching appointments' : "Today's appointments";
+            searchPatients(receptionState.search);
             loadTodayAppointments();
         }, 300);
     });

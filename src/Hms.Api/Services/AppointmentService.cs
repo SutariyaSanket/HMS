@@ -185,7 +185,8 @@ public class AppointmentService
 
     public async Task<AppointmentDto> CreateWalkInAsync(
         CurrentUser current,
-        WalkInAppointmentRequest request)
+        WalkInAppointmentRequest request,
+        string? emergencyArrivalId = null)
     {
         if (current.Role != Roles.Receptionist && current.Role != Roles.Admin)
         {
@@ -208,6 +209,8 @@ public class AppointmentService
             doctor.DepartmentCode,
             "EMR",
             StringComparison.OrdinalIgnoreCase);
+        if (emergencyArrivalId != null && !isEmergency)
+            throw ApiException.Validation("Select an active emergency department doctor.");
         var type = isEmergency
             ? AppointmentTypes.Emergency
             : NormalizeType(string.IsNullOrWhiteSpace(request.Type) ? AppointmentTypes.WalkIn : request.Type);
@@ -240,6 +243,8 @@ public class AppointmentService
             PaymentStatus = PaymentStatuses.Pending,
             CheckedInAt = now
         };
+        // An emergency request reserves its own Mongo id for a retryable arrival.
+        if (emergencyArrivalId != null) appointment.Id = emergencyArrivalId;
 
         try
         {
@@ -417,7 +422,7 @@ public class AppointmentService
     public async Task<AppointmentDto> RescheduleAsync(
         CurrentUser current,
         string id,
-        RescheduleAppointmentRequest request)
+        RescheduleAppointmentRequest request, EarlierOffer? offer = null)
     {
         if (current.Role != Roles.Receptionist
             && current.Role != Roles.Admin
@@ -491,6 +496,11 @@ public class AppointmentService
         appointment.Status = AppointmentStatuses.Scheduled;
         appointment.NeedsReschedule = false;
         appointment.CheckedInAt = null;
+        if (offer != null && (offer.ExpiresAt <= _timeProvider.GetUtcNow().UtcDateTime ||
+            offer.Revision != appointment.Revision || offer.StartTime != startUtc))
+            throw ApiException.Conflict("The offer has changed. Refresh your visit.");
+        appointment.EarlierRequestedAt = null;
+        appointment.AcceptedSlotKey = offer?.Key;
 
         try
         {
@@ -571,6 +581,8 @@ public class AppointmentService
                 throw ApiException.Conflict("Finish the current consultation before starting another.");
         }
         appointment.StatusChangedBy = current.UserId;
+        if (nextStatus == AppointmentStatuses.Cancelled)
+            EarlierSlotService.Release(appointment, _timeProvider.GetUtcNow().UtcDateTime);
         ApplyStatus(appointment, nextStatus, request.CancelledReason);
         if (nextStatus == AppointmentStatuses.NoShow)
             appointment.CancelledReason = NormalizeOptional(request.CancelledReason) ?? "Did not attend";
@@ -664,6 +676,10 @@ public class AppointmentService
         return await ToDtoAsync(appointment);
     }
 
+    internal static IOrderedEnumerable<Appointment> WaitingOrder(IEnumerable<Appointment> visits) =>
+        visits.Where(x => x.Status == AppointmentStatuses.CheckedIn && !x.NeedsReschedule)
+            .OrderBy(x => x.TokenNumber).ThenBy(x => x.StartTime).ThenBy(x => x.Id);
+
     public async Task<AppointmentDto> CallNextAsync(CurrentUser current)
     {
         if (current.Role != Roles.Doctor)
@@ -674,21 +690,19 @@ public class AppointmentService
         var own = await GetOwnDoctorAsync(current);
         var today = _slotService.GetClinicDate(_timeProvider.GetUtcNow().UtcDateTime);
         var (fromUtc, toUtc) = _slotService.GetUtcDayRange(today);
-        var appointments = await _appointments.ListAsync(
-            own.Id,
-            null,
-            fromUtc,
-            toUtc,
-            AppointmentStatuses.CheckedIn,
-            0,
-            500);
+        const int batchSize = 500;
+        var appointments = new List<Appointment>();
+        while (true)
+        {
+            var batch = await _appointments.ListAsync(
+                own.Id, null, fromUtc, toUtc, AppointmentStatuses.CheckedIn, appointments.Count, batchSize);
+            appointments.AddRange(batch);
+            if (batch.Count < batchSize) break;
+        }
 
         var active = await _appointments.ListAsync(own.Id, null, fromUtc, toUtc, AppointmentStatuses.InConsultation, 0, 1);
         if (active?.FirstOrDefault() is { } existing) return await ToDtoAsync(existing);
-        var next = appointments.Where(x => !x.NeedsReschedule)
-            .OrderBy(appointment => appointment.TokenNumber)
-            .ThenBy(appointment => appointment.StartTime)
-            .FirstOrDefault();
+        var next = WaitingOrder(appointments).FirstOrDefault();
 
         if (next is null)
         {
@@ -772,6 +786,7 @@ public class AppointmentService
         EnsureCancellable(appointment, _timeProvider.GetUtcNow().UtcDateTime);
 
         appointment.StatusChangedBy = current.UserId;
+        EarlierSlotService.Release(appointment, _timeProvider.GetUtcNow().UtcDateTime);
         appointment.Status = AppointmentStatuses.Cancelled;
         if (reason?.Length > 500) throw ApiException.Validation("Use at most 500 characters for the reason.");
         appointment.CancelledReason = NormalizeOptional(reason) ?? "Cancelled by " + current.Role;

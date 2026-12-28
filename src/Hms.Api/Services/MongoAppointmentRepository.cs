@@ -221,6 +221,8 @@ public class MongoAppointmentRepository : IAppointmentRepository
         var filter = BuildFilter(doctorId, patientId, fromUtc, toUtc, status);
         var f = Builders<Appointment>.Filter;
         if (needsReschedule.HasValue) filter &= f.Eq(x => x.NeedsReschedule, needsReschedule.Value);
+        if (needsReschedule == true) filter &= f.In(x => x.Status, new[]
+            { AppointmentStatuses.Scheduled, AppointmentStatuses.CheckedIn, AppointmentStatuses.Rescheduled });
         if (!string.IsNullOrWhiteSpace(search))
         {
             var match = f.In(x => x.PatientId, matches);

@@ -46,6 +46,14 @@ public class PatientsController : ControllerBase
     public Task<object> RegistrationCode(string id, VerificationRequest request, [FromServices] PatientLinkService links)
         => links.IssueAsync(id, request);
 
+    [HttpGet("me/visits")]
+    [Authorize(Roles = Roles.Patient)]
+    public async Task<IActionResult> Visits([FromServices] PatientVisitService visits)
+    {
+        var patient = await _patientService.GetOwnAsync(CurrentUser());
+        return Ok(await visits.ReadAsync(patient.Id));
+    }
+
     [HttpPatch("me")]
     [Authorize(Roles = Roles.Patient)]
     public Task<PatientDto> Contact(ContactRequest request) => _patientService.ContactAsync(CurrentUser(), request);

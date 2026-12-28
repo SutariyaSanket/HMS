@@ -1,3 +1,4 @@
+const hospitalAutoplayMs = 3000;
 // Resolve configuration paths against wwwroot, including from nested pages.
 const hospitalAssets = new URL('../', document.currentScript.src);
 
@@ -17,7 +18,7 @@ function enableImageFallback(img) {
 
 // Role tabs are real links. Carry just the artwork and playback clock through
 // the next navigation, leaving the sign-in forms and browser history alone.
-function loginPlaybackState(getState) {
+function loginPlaybackState(getState, signal) {
     const key = 'hms.loginCarousel';
     for (const link of document.querySelectorAll('.login-tab, .portal-links a')) {
         link.addEventListener('click', event => {
@@ -27,7 +28,7 @@ function loginPlaybackState(getState) {
             } catch {
                 // Navigation still works if the browser disallows storage.
             }
-        });
+        }, { signal });
     }
 
     try {
@@ -47,6 +48,7 @@ function setupCarousel(hero, items) {
         return;
     }
 
+    hero.hidden = false;
     hero.setAttribute('aria-roledescription', 'carousel');
     let track = hero.querySelector('.hero-track');
     if (!track) {
@@ -79,7 +81,13 @@ function setupCarousel(hero, items) {
     const status = hero.querySelector('[role="status"]');
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const count = items.length;
-    const interval = 5000;
+    // The standalone appointment login keeps its original timing on every role tab.
+    const interval = location.pathname.endsWith('/pages/login.html') ? 5000 : hospitalAutoplayMs;
+    const lifetime = new AbortController();
+    const { signal } = lifetime;
+    let away = false;
+    let generation = 0;
+    let active = items.map((_, index) => index);
     const isLogin = hero.closest('.login-showcase') !== null;
     let current = -1;
     let requested = 0;
@@ -160,13 +168,23 @@ function setupCarousel(hero, items) {
         return img;
     }
 
+    function neighbor(index, step = 1) {
+        const position = active.indexOf(index);
+        return active[(position + step + active.length) % active.length];
+    }
+
+    function canPlay() {
+        return !signal.aborted && !away && hero.isConnected && active.length > 1 &&
+            !paused && !hovering && !focused && !touch && !document.hidden;
+    }
+
     function schedule(deadline = 0) {
         clearTimeout(timer);
         nextAt = 0;
-        if (current >= 0 && count > 1 && !paused && !hovering && !focused && !touch && !document.hidden) {
+        if (current >= 0 && canPlay()) {
             const now = Date.now();
             nextAt = deadline || now + interval;
-            timer = setTimeout(() => show(current + 1, true), Math.max(0, nextAt - now));
+            timer = setTimeout(() => show(neighbor(current), true), Math.max(0, nextAt - now));
         }
     }
 
@@ -186,32 +204,52 @@ function setupCarousel(hero, items) {
         if (img.naturalWidth && img.decode) await img.decode().catch(() => {});
     }
 
-    async function show(index, automatic = false, deadline = 0) {
+    // Resolve each image once. Preload past a broken file without retrying it on every loop.
+    async function usable(index, priority, step = 1) {
+        while (active.length && !signal.aborted) {
+            const entry = slides[index];
+            entry.ready ||= waitForImage(load(index, priority));
+            await entry.ready;
+            if (entry.img.naturalWidth) return index;
+            if (!active.includes(index)) {
+                index = entry.fallback;
+                continue;
+            }
+            const fallback = neighbor(index, step);
+            entry.fallback = fallback;
+            entry.dot.hidden = entry.dot.disabled = true;
+            active = active.filter(i => i !== index);
+            if (active.length < 2) {
+                clearTimeout(timer);
+                controls.hidden = arrows.hidden = true;
+                if (!active.length) hero.hidden = true;
+            }
+            index = fallback;
+        }
+        return -1;
+    }
+
+    async function show(index, automatic = false, deadline = 0, step = 1) {
         clearTimeout(timer);
-        index = (index + count) % count;
+        const version = ++generation;
         requested = index;
-        const img = load(index, 'high');
         // Keep the current banner visible until the replacement is ready.
-        await waitForImage(img);
-        if (requested !== index) return;
-        if (!img.naturalWidth) {
-            slides[index].dot.disabled = true;
-            const next = slides.findIndex(({ dot }, i) => i > index && !dot.disabled);
-            const fallback = next === -1 ? slides.findIndex(({ dot }) => !dot.disabled) : next;
-            if (fallback !== -1) return show(fallback, automatic);
-            hero.hidden = true;
+        index = await usable(index, 'high', step);
+        if (signal.aborted || version !== generation || index < 0) return;
+        if (automatic && current >= 0 && !canPlay()) {
+            requested = current;
             return;
         }
         const movingFocus = track.contains(document.activeElement);
-        current = index;
+        current = requested = index;
         slides.forEach(({ slide, dot }, i) => {
             slide.toggleAttribute('inert', i !== current);
             if (i === current) dot.setAttribute('aria-current', 'true');
             else dot.removeAttribute('aria-current');
         });
         if (movingFocus) slides[current].dot.focus({ preventScroll: true });
-        if (!automatic) status.textContent = (current + 1) + ' of ' + count + '. ' + img.alt;
-        load((current + 1) % count, 'low');
+        if (!automatic) status.textContent = (current + 1) + ' of ' + count + '. ' + slides[current].img.alt;
+        if (active.length > 1) usable(neighbor(current), 'low');
         schedule(deadline);
     }
 
@@ -224,76 +262,102 @@ function setupCarousel(hero, items) {
 
     const saved = isLogin && loginPlaybackState(() => ({
         src: items[requested].src, paused, nextAt
-    }));
+    }), signal);
     const initial = saved ? items.findIndex(item => item.src === saved.src) : 0;
-    if (saved?.paused) paused = true;
+    if (saved?.paused !== undefined) paused = saved.paused;
     show(Math.max(0, initial), true, initial >= 0 ? saved?.nextAt : 0);
+    // Clean up detached components even if navigation occurs while an image is loading.
+    const removal = new MutationObserver(() => {
+        if (hero.isConnected) return;
+        clearTimeout(timer);
+        lifetime.abort();
+        removal.disconnect();
+        controls.remove();
+        arrows.remove();
+        status.remove();
+        track.replaceChildren();
+        delete hero.dataset.initialized;
+    });
+    removal.observe(document.body, { childList: true, subtree: true });
     if (count === 1) return;
 
     controls.hidden = arrows.hidden = false;
     setPaused(paused);
-    playback.addEventListener('click', () => setPaused(!paused));
-    reducedMotion.addEventListener('change', event => {
+    const listen = (target, type, fn) => target.addEventListener(type, fn, { signal });
+    listen(playback, 'click', () => setPaused(!paused));
+    listen(reducedMotion, 'change', event => {
         if (event.matches) setPaused(true);
     });
-    arrows.querySelector('.previous').addEventListener('click', () => show(requested - 1));
-    arrows.querySelector('.next').addEventListener('click', () => show(requested + 1));
-    hero.addEventListener('keydown', event => {
+    listen(arrows.querySelector('.previous'), 'click', () => show(neighbor(requested, -1), false, 0, -1));
+    listen(arrows.querySelector('.next'), 'click', () => show(neighbor(requested)));
+    listen(hero, 'keydown', event => {
         if (event.altKey || event.ctrlKey || event.metaKey) return;
         const destinations = {
-            ArrowRight: requested + 1, ArrowLeft: requested - 1, Home: 0, End: count - 1
+            ArrowRight: neighbor(requested), ArrowLeft: neighbor(requested, -1),
+            Home: active[0], End: active.at(-1)
         };
         if (!Object.hasOwn(destinations, event.key)) return;
         event.preventDefault();
-        show(destinations[event.key]);
+        show(destinations[event.key], false, 0, ['ArrowLeft', 'End'].includes(event.key) ? -1 : 1);
         if (dots.contains(event.target)) slides[requested].dot.focus({ preventScroll: true });
     });
 
     // On login pages the toolbar is outside the artwork. Leaving focus on Play
     // must not immediately pause the slideshow again.
     const interactionArea = isLogin ? track : hero;
-    interactionArea.addEventListener('pointerenter', event => {
+    listen(interactionArea, 'pointerenter', event => {
         hovering = event.pointerType === 'mouse';
         schedule();
     });
-    interactionArea.addEventListener('pointerleave', () => {
+    listen(interactionArea, 'pointerleave', () => {
         hovering = false;
         schedule();
     });
-    interactionArea.addEventListener('focusin', () => {
+    listen(interactionArea, 'focusin', () => {
         focused = true;
         schedule();
     });
-    interactionArea.addEventListener('focusout', event => {
+    listen(interactionArea, 'focusout', event => {
         focused = interactionArea.contains(event.relatedTarget);
         schedule();
     });
-    document.addEventListener('visibilitychange', () => schedule());
-    window.addEventListener('pagehide', () => clearTimeout(timer));
+    listen(document, 'visibilitychange', () => schedule());
+    listen(window, 'pagehide', () => {
+        away = true;
+        clearTimeout(timer);
+    });
+    listen(window, 'pageshow', event => {
+        if (event.persisted) {
+            away = false;
+            schedule();
+        }
+    });
 
     // Native vertical scrolling and pinch zoom remain available over the artwork.
     let swiped = false;
-    track.addEventListener('pointerdown', event => {
+    listen(track, 'pointerdown', event => {
         swiped = false;
         if (event.pointerType === 'mouse' || !event.isPrimary) return;
         touch = event;
         event.target.setPointerCapture(event.pointerId);
         schedule();
     });
-    track.addEventListener('pointercancel', () => {
+    listen(track, 'pointercancel', () => {
         touch = null;
         schedule();
     });
-    track.addEventListener('pointerup', event => {
+    listen(track, 'pointerup', event => {
         if (event.pointerId !== touch?.pointerId) return;
         const dx = event.clientX - touch.clientX;
         const dy = event.clientY - touch.clientY;
         touch = null;
         swiped = Math.abs(dx) > Math.max(36, Math.abs(dy) * 1.5);
-        if (swiped) show(requested + (dx < 0 ? 1 : -1));
-        else schedule();
+        if (swiped) {
+            const step = dx < 0 ? 1 : -1;
+            show(neighbor(requested, step), false, 0, step);
+        } else schedule();
     });
-    track.addEventListener('click', event => {
+    listen(track, 'click', event => {
         if (swiped && event.detail) event.preventDefault();
     });
 }
