@@ -86,7 +86,7 @@ public class MongoDepartmentRepository : IDepartmentRepository
             return Builders<Department>.Filter.Empty;
         }
 
-        var pattern = new BsonRegularExpression(search.Trim(), "i");
+        var pattern = new BsonRegularExpression(System.Text.RegularExpressions.Regex.Escape(search.Trim()), "i");
 
         return Builders<Department>.Filter.Or(
             Builders<Department>.Filter.Regex(department => department.Name, pattern),

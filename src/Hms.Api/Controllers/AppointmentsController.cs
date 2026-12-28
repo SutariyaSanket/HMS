@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Hms.Api.Dtos;
 using Hms.Api.Models;
+using Hms.Api.Middleware;
 using Hms.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -26,7 +27,9 @@ public class AppointmentsController : ControllerBase
         [FromQuery] string? date = null,
         [FromQuery] string? status = null,
         [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 20)
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? search = null,
+        [FromQuery] bool? needsReschedule = null)
     {
         var result = await _appointmentService.ListAsync(
             CurrentUser(),
@@ -35,7 +38,7 @@ public class AppointmentsController : ControllerBase
             date,
             status,
             Paging.NormalizePage(page),
-            Paging.NormalizePageSize(pageSize));
+            Paging.NormalizePageSize(pageSize), search, needsReschedule);
 
         return Ok(result);
     }
@@ -63,7 +66,10 @@ public class AppointmentsController : ControllerBase
     [Authorize(Roles = Roles.Admin + "," + Roles.Doctor + "," + Roles.Nurse)]
     public async Task<ActionResult<List<AppointmentDto>>> QueueAsync()
     {
-        return Ok(await _appointmentService.GetQueueAsync(CurrentUser()));
+        var queue = await _appointmentService.GetQueueAsync(CurrentUser());
+        // Nurses use the same list to find scheduled arrivals for check-in.
+        if (!User.IsInRole(Roles.Doctor)) return Ok(queue);
+        return Ok(queue.Where(x => x.Status is AppointmentStatuses.CheckedIn or AppointmentStatuses.InConsultation));
     }
 
     [HttpGet("{id}")]
@@ -75,11 +81,24 @@ public class AppointmentsController : ControllerBase
         return Ok(appointment);
     }
 
+    [HttpGet("{id}/slip")]
+    [Authorize(Roles = Roles.Admin + "," + Roles.Doctor + "," + Roles.Receptionist + "," + Roles.Nurse + "," + Roles.Patient)]
+    public async Task<IActionResult> Slip(string id, [FromServices] SlotService slots)
+    {
+        var a = await _appointmentService.GetByIdAsync(CurrentUser(), id);
+        var text = $"Sanjivani Hospital | Booking {a.Id}\n{a.PatientName} ({a.PatientUhid})\n" +
+                   $"{a.DoctorName} | {slots.ClinicTime(a.StartTime)}\nToken {a.TokenNumber} | {a.Status}\nFee INR {a.Fee:F2}";
+        return File(System.Text.Encoding.UTF8.GetBytes(text), "text/plain; charset=utf-8", $"booking-{a.Id}.txt");
+    }
+
     [HttpPost]
     [Authorize(Roles = Roles.Patient + "," + Roles.Receptionist + "," + Roles.Admin)]
     public async Task<ActionResult<AppointmentDto>> CreateAsync(
         [FromBody] CreateAppointmentRequest request)
     {
+        if (request.Type?.Trim() == AppointmentTypes.FollowUp && string.IsNullOrWhiteSpace(request.FollowUpOfId)
+            && User.IsInRole(Roles.Patient))
+            throw ApiException.Validation("Select the completed visit for follow-up.");
         var appointment = await _appointmentService.CreateAsync(CurrentUser(), request);
 
         return StatusCode(201, appointment);
@@ -89,8 +108,15 @@ public class AppointmentsController : ControllerBase
     [Authorize(Roles = Roles.Doctor + "," + Roles.Receptionist + "," + Roles.Admin + "," + Roles.Nurse)]
     public async Task<ActionResult<AppointmentDto>> UpdateStatusAsync(
         string id,
-        [FromBody] UpdateAppointmentStatusRequest request)
+        [FromBody] UpdateAppointmentStatusRequest request, [FromServices] IMedicalRecordRepository records)
     {
+        var status = request.Status.Trim();
+        if (status == AppointmentStatuses.CheckedIn)
+            return Ok(await _appointmentService.CheckInAsync(CurrentUser(), id));
+        if (status is AppointmentStatuses.InConsultation or AppointmentStatuses.Completed && !User.IsInRole(Roles.Doctor))
+            throw ApiException.Forbidden("Only the assigned doctor can start or finish care.");
+        if (status == AppointmentStatuses.Completed && !await records.ExistsByAppointmentIdAsync(id))
+            throw ApiException.Conflict("Sign the consultation to complete the visit.");
         var appointment = await _appointmentService.UpdateStatusAsync(
             CurrentUser(),
             id,
@@ -129,6 +155,19 @@ public class AppointmentsController : ControllerBase
         [FromBody] AppointmentPaymentRequest request)
     {
         return Ok(await _appointmentService.RecordPaymentAsync(CurrentUser(), id, request));
+    }
+
+    [HttpGet("{id}/reschedule-slots")]
+    [Authorize(Roles = Roles.Receptionist + "," + Roles.Admin + "," + Roles.Patient)]
+    public async Task<ActionResult<List<SlotDto>>> RescheduleSlotsAsync(
+        string id, [FromQuery] string? date, [FromServices] DoctorService doctors)
+    {
+        var visit = await _appointmentService.GetByIdAsync(CurrentUser(), id);
+        if (visit.Status is not (AppointmentStatuses.Scheduled or AppointmentStatuses.Rescheduled)
+            && !(visit.Status == AppointmentStatuses.CheckedIn && visit.NeedsReschedule))
+            throw ApiException.Conflict("This visit cannot be rescheduled.");
+
+        return Ok(await doctors.GetSlotsAsync(visit.DoctorId, date, visit.Id));
     }
 
     [HttpPatch("{id}/reschedule")]

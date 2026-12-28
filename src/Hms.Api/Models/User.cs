@@ -19,6 +19,8 @@ public class User : BaseDocument
     [BsonElement("Phone")]
     public string Phone { get; set; } = string.Empty;
 
+    public int SessionVersion { get; set; }
+
     [BsonElement("IsActive")]
     public bool IsActive { get; set; } = true;
 }

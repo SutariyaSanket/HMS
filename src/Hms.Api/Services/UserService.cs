@@ -9,11 +9,16 @@ public class UserService
 {
     private readonly IUserRepository _repository;
     private readonly IPasswordHasher _passwordHasher;
+    private readonly IDoctorRepository? _doctors;
+    private readonly IAppointmentRepository? _appointments;
 
-    public UserService(IUserRepository repository, IPasswordHasher passwordHasher)
+    public UserService(IUserRepository repository, IPasswordHasher passwordHasher,
+        IDoctorRepository? doctors = null, IAppointmentRepository? appointments = null)
     {
         _repository = repository;
         _passwordHasher = passwordHasher;
+        _doctors = doctors;
+        _appointments = appointments;
     }
 
     public async Task<User> CreateAsync(
@@ -75,8 +80,22 @@ public class UserService
         var user = await _repository.FindByIdAsync(id)
             ?? throw ApiException.NotFound("User not found.");
 
+        if (!isActive && user.IsActive)
+        {
+            if (user.Role == Roles.Admin && await _repository.CountActiveAdminsAsync() <= 1)
+                throw ApiException.Conflict("Keep at least one administrator active.");
+            user.SessionVersion++;
+        }
         user.IsActive = isActive;
         await _repository.UpdateAsync(user);
+        if (user.Role == Roles.Doctor && _doctors != null &&
+            await _doctors.FindByUserIdAsync(id) is { } doctor)
+        {
+            doctor.IsActive = isActive;
+            await _doctors.UpdateAsync(doctor);
+            if (!isActive && _appointments != null)
+                await _appointments.FlagFutureAppointmentsForRescheduleAsync(doctor.Id, DateTime.UtcNow, null);
+        }
 
         return ToDto(user);
     }

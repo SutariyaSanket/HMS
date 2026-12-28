@@ -16,6 +16,10 @@ public interface IPatientRepository
 
     Task<long> CountAsync(string? search);
 
+    Task<bool> PossibleDuplicateAsync(string phone, DateTime birthDate);
+
+    Task<(List<Patient> Items, long Total)> AssignedAsync(string doctorId, string? search, int skip, int limit);
+
     Task InsertAsync(Patient patient);
 
     Task UpdateAsync(Patient patient);

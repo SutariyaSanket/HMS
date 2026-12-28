@@ -14,7 +14,7 @@
         <div class="page-header">
             <div class="page-title">
                 <h1>Schedules &amp; Holidays</h1>
-                <p class="page-subtitle muted">Weekly doctor sessions and clinic holiday calendar.</p>
+                <p class="page-subtitle muted">Weekly doctor sessions, leave, and clinic holiday calendar.</p>
             </div>
         </div>
 
@@ -36,9 +36,58 @@
         </section>
 
         <section class="card">
+            <h2>Doctor leave</h2>
+            <p class="muted">Leave blocks availability on those dates and flags existing bookings for reschedule review.</p>
+            <form id="leave-form" novalidate>
+                <div class="field-row">
+                    <div>
+                        <label for="leave-doctor">Doctor</label>
+                        <select id="leave-doctor" required><option value="">Choose doctor</option></select>
+                    </div>
+                    <div>
+                        <label for="leave-start">Start date</label>
+                        <input id="leave-start" type="date" required />
+                    </div>
+                    <div>
+                        <label for="leave-end">End date</label>
+                        <input id="leave-end" type="date" required />
+                    </div>
+                </div>
+                <label for="leave-reason">Reason</label>
+                <input id="leave-reason" type="text" maxlength="300" placeholder="Optional leave reason" />
+                <p id="leave-error" class="form-error" role="alert" hidden></p>
+                <div class="actions-row">
+                    <button type="submit" id="save-leave" class="button">Record leave</button>
+                </div>
+            </form>
+            <p id="leave-message" class="state" role="status" hidden></p>
+        </section>
+
+        <section id="affected-section" class="card" hidden>
+            <div class="card-header">
+                <h2 id="affected-title">Bookings needing reschedule</h2>
+                <span id="affected-count" class="count-badge">0</span>
+            </div>
+            <p class="muted">These existing bookings are kept intact. Contact patients and reschedule them from Appointments.</p>
+            <p id="affected-message" class="state" role="status" hidden></p>
+            <div class="table-container">
+                <table id="affected-table" class="data-table" hidden>
+                    <thead>
+                        <tr><th>When</th><th>Patient</th><th>Doctor</th><th>Status</th><th>Actions</th></tr>
+                    </thead>
+                    <tbody id="affected-rows"></tbody>
+                </table>
+            </div>
+            <div class="actions-row">
+                <a id="affected-open" class="button secondary" href="/pages/appointments.html?needsReschedule=true">Open flagged appointments</a>
+            </div>
+        </section>
+
+        <section class="card">
             <h2>Holidays</h2>
             <p class="muted">Elective OPD is blocked on holidays. Emergency is never blocked.</p>
             <form id="holiday-form" class="card-inner" novalidate>
+                <h3 id="holiday-form-title">Add holiday</h3>
                 <div class="field-row">
                     <div>
                         <label for="holiday-date">Date</label>
@@ -49,10 +98,17 @@
                         <input id="holiday-name" type="text" maxlength="120" required />
                     </div>
                 </div>
+                <div class="field-row">
+                    <div>
+                        <label for="holiday-applies-to">Applies to</label>
+                        <input id="holiday-applies-to" type="text" maxlength="20" value="All" placeholder="All or department code" />
+                    </div>
+                </div>
                 <label class="checkbox-label"><input id="holiday-recurring" type="checkbox" checked /> Repeats every year</label>
                 <p id="holiday-error" class="form-error" role="alert" hidden></p>
                 <div class="actions-row">
-                    <button type="submit" class="button">Add holiday</button>
+                    <button id="holiday-submit" type="submit" class="button">Add holiday</button>
+                    <button id="holiday-cancel" type="button" class="button secondary" hidden>Cancel edit</button>
                 </div>
             </form>
             <p id="holiday-message" class="state" role="status" hidden></p>

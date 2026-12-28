@@ -6,64 +6,20 @@
 
 <a href="#email" class="skip-link">Skip to sign in</a>
 <main class="role-login-layout">
-    <section class="role-login-showcase" aria-label="Hospital highlights">
-        <a class="role-home-link" href="/">
+    <div class="login-showcase">
+        <a class="home-link" href="/">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7" /></svg>
             Hospital home
         </a>
-
-        <div class="login-slider" data-login-slider>
-            <div class="login-slides">
-                <figure class="login-slide is-active" data-slide>
-                    <img src="/images/banners/banner-1.webp" alt="Sanjivani Multi-Speciality Hospital" />
-                </figure>
-                <figure class="login-slide" data-slide>
-                    <img src="/images/banners/banner-2.webp" alt="Emergency and ambulance care" />
-                </figure>
-                <figure class="login-slide" data-slide>
-                    <img src="/images/banners/banner-3.webp" alt="Our doctors and specialists" />
-                </figure>
-                <figure class="login-slide" data-slide>
-                    <img src="/images/banners/banner-4.webp" alt="Operation theatre and surgical care" />
-                </figure>
-                <figure class="login-slide" data-slide>
-                    <img src="/images/banners/banner-5.webp" alt="Diagnostic imaging and MRI scanner" />
-                </figure>
-                <figure class="login-slide" data-slide>
-                    <img src="/images/banners/banner-6.webp" alt="Hospital pharmacy counter" />
-                </figure>
-                <figure class="login-slide" data-slide>
-                    <img src="/images/banners/banner-7.webp" alt="Doctor and nurse at patient bedside" />
-                </figure>
-            </div>
-
-            <button type="button" class="slider-arrow previous" data-slider-prev aria-label="Previous slide">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
-            </button>
-            <button type="button" class="slider-arrow next" data-slider-next aria-label="Next slide">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
-            </button>
-
-            <div class="slider-dots" data-slider-dots role="group" aria-label="Choose slide">
-                <button type="button" data-slide-dot aria-label="Show slide 1"></button>
-                <button type="button" data-slide-dot aria-label="Show slide 2"></button>
-                <button type="button" data-slide-dot aria-label="Show slide 3"></button>
-                <button type="button" data-slide-dot aria-label="Show slide 4"></button>
-                <button type="button" data-slide-dot aria-label="Show slide 5"></button>
-                <button type="button" data-slide-dot aria-label="Show slide 6"></button>
-                <button type="button" data-slide-dot aria-label="Show slide 7"></button>
-            </div>
-
-            <button type="button" class="slider-pause" data-slider-pause aria-label="Pause slideshow">
-                <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" /></svg>
-                <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l13 8-13 8Z" /></svg>
-            </button>
-        </div>
-
-        <svg class="login-pulse" viewBox="0 0 800 132" fill="none" aria-hidden="true">
+        <section class="hero" data-carousel="@(Model.ActiveTab)Login" data-image-only aria-label="Hospital highlights">
+            <noscript>
+                <img src="/images/banners/banner-1.webp" width="1920" height="819" alt="Sanjivani Multi-Speciality Hospital" />
+            </noscript>
+        </section>
+        <svg class="pulse" viewBox="0 0 800 132" fill="none" aria-hidden="true">
             <path d="M0 80h75l11-12 11 12h21l14-44 14 73 14-104 13 93 11-18h25l9-9 8 9h574" />
         </svg>
-    </section>
+    </div>
 
     <section class="role-login-panel" aria-labelledby="login-title">
         <div class="role-login-content">

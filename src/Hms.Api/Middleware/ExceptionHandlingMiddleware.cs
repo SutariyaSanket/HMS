@@ -25,7 +25,6 @@ public class ExceptionHandlingMiddleware
         catch (ApiException exception)
         {
             _logger.LogWarning(
-                exception,
                 "Handled API error {Code} on {Method} {Path}",
                 exception.Code,
                 context.Request.Method,
@@ -36,15 +35,14 @@ public class ExceptionHandlingMiddleware
         catch (MongoWriteException exception)
             when (exception.WriteError?.Category == ServerErrorCategory.DuplicateKey)
         {
-            _logger.LogWarning(exception, "Unique index conflict on {Path}", context.Request.Path);
+            _logger.LogWarning("Unique index conflict on {Path}", context.Request.Path);
 
             await WriteErrorAsync(context, 409, "CONFLICT", "Resource already exists.");
         }
         catch (Exception exception)
         {
             _logger.LogError(
-                exception,
-                "Unhandled exception on {Method} {Path}",
+                "Unhandled {ErrorType} on {Method} {Path}", exception.GetType().Name,
                 context.Request.Method,
                 context.Request.Path);
 
@@ -64,6 +62,7 @@ public class ExceptionHandlingMiddleware
         }
 
         context.Response.Clear();
+        context.Response.Headers.CacheControl = "no-store";
         context.Response.StatusCode = statusCode;
         context.Response.ContentType = "application/problem+json";
 

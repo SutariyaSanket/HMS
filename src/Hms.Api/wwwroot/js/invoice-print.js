@@ -47,10 +47,45 @@ function renderInvoice(invoice) {
     document.getElementById('print-total').textContent = formatAmount(invoice.totalAmount);
 }
 
+function setReceiptActions(invoice) {
+    const paid = invoice.status === 'Paid';
+    document.getElementById('print-receipt').hidden = !paid;
+    document.getElementById('download-receipt').hidden = !paid;
+}
+
+async function printReceipt(invoice) {
+    const button = document.getElementById('print-receipt');
+    showFormError('print-error', '');
+    setBusy(button, true, 'Preparing...');
+    try {
+        await printProtectedText(
+            `/invoices/${encodeURIComponent(invoice.id)}/receipt`,
+            'Payment receipt');
+    } catch (error) {
+        showFormError('print-error', error.message);
+    } finally {
+        setBusy(button, false);
+    }
+}
+
+async function downloadReceipt(invoice) {
+    const button = document.getElementById('download-receipt');
+    showFormError('print-error', '');
+    setBusy(button, true, 'Preparing...');
+    try {
+        const text = await apiText(`/invoices/${encodeURIComponent(invoice.id)}/receipt`);
+        downloadTextFile(`receipt-${invoice.id}.txt`, text);
+    } catch (error) {
+        showFormError('print-error', error.message);
+    } finally {
+        setBusy(button, false);
+    }
+}
+
 async function initInvoicePrintPage() {
     const view = document.getElementById('invoice-view');
 
-    if (!view || !requireAuth()) {
+    if (!view || !(await requireAuth())) {
         return;
     }
 
@@ -69,15 +104,22 @@ async function initInvoicePrintPage() {
         return;
     }
 
+    document.getElementById('print-button').addEventListener('click', () => window.print());
     setMessage('print-message', 'Loading invoice…', 'loading');
 
     try {
         const invoice = await api.get(`/invoices/${encodeURIComponent(invoiceId)}`);
 
         renderInvoice(invoice);
+        setReceiptActions(invoice);
         view.hidden = false;
 
-        if (params.get('created') === '1') {
+        document.getElementById('print-receipt').addEventListener('click', () => printReceipt(invoice));
+        document.getElementById('download-receipt').addEventListener('click', () => downloadReceipt(invoice));
+
+        if (invoice.status === 'Paid') {
+            setMessage('print-message', 'Receipt is available to print or download.', 'success');
+        } else if (params.get('created') === '1') {
             setMessage('print-message', 'Invoice created.', 'success');
         } else {
             setMessage('print-message', '', '');
@@ -87,5 +129,4 @@ async function initInvoicePrintPage() {
     }
 }
 
-document.getElementById('print-button')?.addEventListener('click', () => window.print());
 document.addEventListener('DOMContentLoaded', initInvoicePrintPage);

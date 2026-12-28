@@ -46,25 +46,42 @@ function renderScheduleRows(bodyId, items, includeDate, allowAddRecord) {
         const actionCell = document.createElement('td');
         actionCell.className = 'actions';
 
+        if (['CheckedIn', 'InConsultation'].includes(appointment.status)) {
+            const openQueue = document.createElement('a');
+            openQueue.className = 'button';
+            openQueue.href = '/pages/doctor-queue.html';
+            openQueue.textContent = 'Open in queue';
+            actionCell.append(openQueue);
+        }
+
+        if (appointment.hasSignedSummary) {
+            const openConsultation = document.createElement('a');
+            openConsultation.className = 'button';
+            openConsultation.href =
+                `/pages/doctor-queue.html?appointmentId=${encodeURIComponent(appointment.id)}`;
+            openConsultation.textContent = 'View / amend consultation';
+            actionCell.append(openConsultation);
+        }
+
+        if (appointment.status === 'Scheduled') {
+            const history = document.createElement('a');
+            history.className = 'button secondary';
+            history.href =
+                `/pages/patient-history.html?patientId=${encodeURIComponent(appointment.patientId)}`;
+            history.textContent = 'Patient history';
+            actionCell.append(history);
+        }
+
         const canAddRecord = allowAddRecord
-            && ['Scheduled', 'Completed'].includes(appointment.status);
+            && !appointment.hasSignedSummary && ['Scheduled', 'Completed'].includes(appointment.status);
 
         if (canAddRecord) {
             const addRecord = document.createElement('a');
             addRecord.className = 'button secondary';
             addRecord.href =
                 `/pages/record-form.html?appointmentId=${encodeURIComponent(appointment.id)}`;
-            addRecord.textContent = 'Add record';
+            addRecord.textContent = 'Legacy record';
             actionCell.append(addRecord);
-        }
-
-        if (appointment.status === 'Scheduled') {
-            const complete = document.createElement('button');
-            complete.type = 'button';
-            complete.className = 'button';
-            complete.textContent = 'Mark completed';
-            complete.addEventListener('click', () => markCompleted(appointment, complete));
-            actionCell.append(complete);
         }
 
         if (actionCell.children.length === 0) {
@@ -143,26 +160,10 @@ async function loadSchedule(successMessage) {
     }
 }
 
-async function markCompleted(appointment, button) {
-    setBusy(button, true, 'Saving...');
-    showFormError('schedule-message', '');
-
-    try {
-        await api.patch(
-            `/appointments/${encodeURIComponent(appointment.id)}/status`,
-            { status: 'Completed' });
-
-        await loadSchedule('Appointment marked completed.');
-    } catch (error) {
-        setMessage('schedule-message', error.message, 'error');
-        setBusy(button, false);
-    }
-}
-
 async function initDoctorSchedulePage() {
     const section = document.getElementById('today-section');
 
-    if (!section || !requireAuth()) {
+    if (!section || !(await requireAuth())) {
         return;
     }
 

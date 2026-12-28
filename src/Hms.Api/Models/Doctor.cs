@@ -57,6 +57,9 @@ public class Doctor : BaseDocument
 
 public class AvailabilitySlot
 {
+    [BsonIgnoreIfNull]
+    public int? SlotMinutes { get; set; }
+
     [BsonElement("DayOfWeek")]
     public int DayOfWeek { get; set; }
 

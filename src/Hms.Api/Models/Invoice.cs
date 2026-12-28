@@ -5,6 +5,9 @@ namespace Hms.Api.Models;
 
 public class Invoice : BaseDocument
 {
+    public int Revision { get; set; }
+    [BsonIgnoreIfDefault] public bool PaymentSyncPending { get; set; }
+
     [BsonElement("PatientId")]
     public string PatientId { get; set; } = string.Empty;
 

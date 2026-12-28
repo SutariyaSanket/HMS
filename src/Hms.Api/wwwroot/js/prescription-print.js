@@ -50,7 +50,7 @@ async function resolvePrintPatientId(patientId) {
 async function initPrescriptionPrintPage() {
     const view = document.getElementById('prescription-view');
 
-    if (!view || !requireAuth()) {
+    if (!view || !(await requireAuth())) {
         return;
     }
 
@@ -76,8 +76,8 @@ async function initPrescriptionPrintPage() {
         const [config, patient, recordsResult, prescriptionsResult] = await Promise.all([
             api.get('/config/clinic'),
             api.get(`/patients/${encodeURIComponent(patientId)}`),
-            api.get(`/patients/${encodeURIComponent(patientId)}/records?page=1&pageSize=100`),
-            api.get(`/patients/${encodeURIComponent(patientId)}/prescriptions?page=1&pageSize=100`)
+            api.getAll(`/patients/${encodeURIComponent(patientId)}/records`),
+            api.getAll(`/patients/${encodeURIComponent(patientId)}/prescriptions`)
         ]);
 
         prescriptionPrintState.timeZone = config.timeZone || prescriptionPrintState.timeZone;

@@ -12,6 +12,8 @@ public interface IUserRepository
 
     Task<long> CountAsync(string? search);
 
+    Task<long> CountActiveAdminsAsync();
+
     Task InsertAsync(User user);
 
     Task UpdateAsync(User user);

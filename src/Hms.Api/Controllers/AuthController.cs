@@ -1,3 +1,6 @@
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using System.Security.Claims;
 using Hms.Api.Dtos;
 using Hms.Api.Middleware;
@@ -29,6 +32,7 @@ public class AuthController : ControllerBase
     {
         var response = await _authService.RegisterAsync(request);
 
+        HttpContext.Items["actorId"] = response.User.Id;
         return Ok(response);
     }
 
@@ -39,7 +43,32 @@ public class AuthController : ControllerBase
     {
         var response = await _authService.LoginAsync(request);
 
+        HttpContext.Items["actorId"] = response.User.Id;
         return Ok(response);
+    }
+
+    // Anonymous visitors to the public site need no login challenge.
+    [HttpGet("session")]
+    [AllowAnonymous]
+    public async Task<ActionResult<UserSummaryDto>> SessionAsync()
+    {
+        if (User.Identity?.IsAuthenticated != true) return NoContent();
+        return await MeAsync();
+    }
+
+    [HttpGet("csrf")]
+    [Authorize]
+    public IActionResult Csrf([FromServices] IAntiforgery antiforgery) =>
+        Ok(new { requestToken = antiforgery.GetAndStoreTokens(HttpContext).RequestToken });
+
+    [HttpPost("logout")]
+    [Authorize]
+    public async Task<IActionResult> LogoutAsync([FromServices] SessionService sessions)
+    {
+        await sessions.RevokeAsync(User);
+        if (!Request.Headers.ContainsKey("Authorization"))
+            await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        return NoContent();
     }
 
     [HttpGet("me")]

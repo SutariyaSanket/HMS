@@ -24,6 +24,24 @@
 
         <p id="dashboard-message" class="state" role="status" hidden></p>
 
+        <section id="operations-card" class="card" hidden>
+            <div class="card-header operations-header">
+                <div>
+                    <h2>Daily operations</h2>
+                    <p class="muted" id="operations-basis">Counts use the selected visit day in the clinic time zone.</p>
+                </div>
+                <div class="toolbar">
+                    <label for="operations-date">Visit day</label>
+                    <input id="operations-date" type="date" />
+                    <button id="load-operations" type="button" class="button">Show day</button>
+                </div>
+            </div>
+            <p id="operations-loading" class="state" data-tone="loading">Loading daily operations…</p>
+            <p id="operations-error" class="state" data-tone="error" role="alert" hidden></p>
+            <p id="operations-empty" class="state" hidden>No operations recorded for this date.</p>
+            <div id="operations-tiles" class="stat-tiles" hidden></div>
+        </section>
+
         <div id="dashboard-grid" class="dashboard-grid" hidden>
             <section class="card overview-card" id="overview-card">
                 <div class="card-header">

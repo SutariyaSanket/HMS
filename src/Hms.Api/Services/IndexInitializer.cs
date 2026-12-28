@@ -16,6 +16,9 @@ public class IndexInitializer
 
     public async Task EnsureIndexesAsync()
     {
+        await _database.GetCollection<RevokedSession>("revokedSessions").Indexes.CreateOneAsync(
+            new CreateIndexModel<RevokedSession>(Builders<RevokedSession>.IndexKeys.Ascending(x => x.ExpiresAt),
+                new CreateIndexOptions { ExpireAfter = TimeSpan.Zero }));
         var users = _database.GetCollection<User>(CollectionNames.Users);
         await users.Indexes.CreateOneAsync(new CreateIndexModel<User>(
             Builders<User>.IndexKeys.Ascending(user => user.Email),
@@ -77,7 +80,6 @@ public class IndexInitializer
             new CreateIndexOptions { Name = "ix_holidays_date" }));
 
         var appointments = _database.GetCollection<Appointment>(CollectionNames.Appointments);
-        await appointments.Indexes.DropOneAsync("ux_appointments_doctor_start_active").ContinueWith(_ => { });
         await appointments.Indexes.CreateOneAsync(new CreateIndexModel<Appointment>(
             Builders<Appointment>.IndexKeys
                 .Ascending(appointment => appointment.DoctorId)
@@ -115,6 +117,30 @@ public class IndexInitializer
         await invoices.Indexes.CreateOneAsync(new CreateIndexModel<Invoice>(
             Builders<Invoice>.IndexKeys.Ascending(invoice => invoice.PatientId),
             new CreateIndexOptions { Name = "ix_invoices_patient" }));
+
+        await appointments.Indexes.CreateOneAsync(new CreateIndexModel<Appointment>(
+            Builders<Appointment>.IndexKeys.Ascending(x => x.TokenKey),
+            new CreateIndexOptions { Name = "ux_appointment_daily_token", Sparse = true, Unique = true }));
+        await patients.Indexes.CreateOneAsync(new CreateIndexModel<Patient>(
+            Builders<Patient>.IndexKeys.Ascending(x => x.UserId),
+            new CreateIndexOptions<Patient> { Name = "ux_patient_account", Unique = true,
+                PartialFilterExpression = Builders<Patient>.Filter.Gt(x => x.UserId, "") }));
+        await _database.GetCollection<Investigation>("investigations").Indexes.CreateOneAsync(
+            new CreateIndexModel<Investigation>(Builders<Investigation>.IndexKeys
+                .Ascending(x => x.AppointmentId).Ascending(x => x.Name),
+                new CreateIndexOptions { Unique = true, Name = "ux_investigation_order" }));
+        await _database.GetCollection<Investigation>("investigations").Indexes.CreateOneAsync(
+            new CreateIndexModel<Investigation>(Builders<Investigation>.IndexKeys
+                .Ascending(x => x.ReleasedAt).Ascending(x => x.CreatedAt),
+                new CreateIndexOptions { Name = "ix_investigation_pending" }));
+        await invoices.Indexes.CreateOneAsync(new CreateIndexModel<Invoice>(
+            Builders<Invoice>.IndexKeys.Ascending(x => x.AppointmentId),
+            new CreateIndexOptions<Invoice> { Name = "ux_visit_invoice", Unique = true,
+                PartialFilterExpression = Builders<Invoice>.Filter.Gt(x => x.AppointmentId, "") }));
+        await medicalRecords.Indexes.CreateOneAsync(new CreateIndexModel<MedicalRecord>(
+            Builders<MedicalRecord>.IndexKeys.Ascending(x => x.AppointmentId),
+            new CreateIndexOptions<MedicalRecord> { Name = "ux_visit_record", Unique = true,
+                PartialFilterExpression = Builders<MedicalRecord>.Filter.Gt(x => x.AppointmentId, "") }));
 
         _logger.LogInformation("MongoDB indexes ensured.");
     }

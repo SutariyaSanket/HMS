@@ -2,8 +2,16 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Hms.Api.Dtos;
 
+public sealed class VerificationRequest
+{
+    public bool IdentityVerified { get; set; }
+}
+
 public class RegisterRequest
 {
+    [StringLength(64)]
+    public string? RegistrationCode { get; set; }
+
     [Required]
     [EmailAddress]
     [StringLength(200)]
@@ -25,7 +33,7 @@ public class RegisterRequest
     public string Gender { get; set; } = string.Empty;
 
     [Required]
-    [StringLength(20)]
+    [StringLength(20), Phone]
     public string Phone { get; set; } = string.Empty;
 
     [StringLength(300)]

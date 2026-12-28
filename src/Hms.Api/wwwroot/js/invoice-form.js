@@ -242,7 +242,7 @@ async function prefillFromAppointment(appointmentId) {
 async function initInvoiceFormPage() {
     const form = document.getElementById('invoice-form');
 
-    if (!form || !requireAuth()) {
+    if (!form || !(await requireAuth())) {
         return;
     }
 

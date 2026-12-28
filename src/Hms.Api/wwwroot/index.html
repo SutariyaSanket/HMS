@@ -3,14 +3,59 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Sanjeevani Hospital</title>
-    <link rel="icon" type="image/png" href="/favicon.png" />
-    <link rel="stylesheet" href="/css/style.css" />
-    <link rel="stylesheet" href="/css/portal.css" />
+    <title>Sanjeevani Multispeciality Hospital · Ahmedabad</title>
+    <meta name="description" content="Explore Sanjeevani Hospital’s facilities and specialities in Ahmedabad, find a doctor or book an appointment." />
+    <link rel="icon" type="image/png" href="favicon.png" />
+    <link rel="stylesheet" href="css/style.css" />
+    <link rel="stylesheet" href="css/hospital-carousel.css" />
+    <link rel="stylesheet" href="css/home.css?v=3" />
+    <link rel="stylesheet" href="css/portal.css" />
+    <script defer src="js/api.js"></script>
+    <script defer src="js/hospital-slides.js"></script>
+    <script defer src="js/hospital-carousel.js"></script>
+    <script defer src="js/home.js?v=3"></script>
 </head>
-<body>
+<body class="hospital-home" id="home-view">
     <a href="#main-content" class="skip-link">Skip to main content</a>
-    <div id="app-nav"></div>
+
+    <header class="site-header">
+        <a href="#home-view" class="hospital-brand">
+            <img src="img/logo.png" width="640" height="426" alt="સંજીવની" />
+            <span>Sanjeevani <small>Multispeciality Hospital</small><span class="sr-only"> home</span></span>
+        </a>
+        <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="main-nav" aria-label="Menu">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg>
+        </button>
+        <nav id="main-nav" aria-label="Main navigation">
+            <a href="#home-view" aria-current="location">Home</a>
+            <a href="#facilities">Facilities</a>
+            <a href="#specialities">Specialities</a>
+            <a href="/pages/login.html?next=doctors">Find a Doctor</a>
+            <a class="sign-in" href="/patient/login">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></svg>
+                <span>Sign in</span>
+            </a>
+        </nav>
+        <a href="/pages/login.html?next=booking" class="book-link">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-12 5h6m-3-3v6"/></svg>
+            Book Appointment
+        </a>
+    </header>
+
+    <main id="main-content">
+        <h1 class="sr-only">Sanjeevani Multispeciality Hospital, Ahmedabad</h1>
+        <section class="hero" data-carousel="Homepage" aria-label="Hospital highlights" aria-roledescription="carousel">
+            <div class="hero-track" id="hospital-slides">
+                <div class="hero-slide">
+                    <picture>
+                        <source type="image/webp" media="(max-width: 760px)" srcset="img/hospital/1-960.webp" />
+                        <source type="image/webp" srcset="img/hospital/1.webp" />
+                        <img src="img/hospital/1.png" width="1920" height="819" fetchpriority="high"
+                             alt="Sanjeevani Multispeciality Hospital. Cardiology, neurology, gastroenterology, general surgery, obstetrics and gynaecology, orthopaedics and urology." />
+                    </picture>
+                </div>
+            </div>
+        </section>
 
         <section class="home-portals" aria-labelledby="portal-title">
             <h2 id="portal-title">Choose your <span>login</span></h2>
@@ -34,17 +79,90 @@
             </div>
         </section>
 
-    <main id="main-content" class="page narrow">
-        <section id="home-view" class="card home-card">
-            <img class="home-logo" src="/img/logo.png" alt="Sanjeevani Hospital logo" />
-            <h1>Welcome, <span id="welcome-name"></span></h1>
-            <p class="page-subtitle">Signed in as <span id="welcome-role"></span>.</p>
-            <p class="muted home-note">Use the navigation bar above to access your workspace.</p>
+        <section id="facilities" class="home-section" aria-labelledby="facilities-title">
+            <h2 id="facilities-title">Hospital <span>Facilities</span></h2>
+            <div class="facility-grid">
+                <article>
+                    <picture class="facility-photo">
+                        <source type="image/webp" srcset="img/hospital/2-960.webp" />
+                        <img src="img/hospital/2.png" loading="lazy" alt="Ambulance and medical team at the emergency entrance" />
+                    </picture>
+                    <h3>Emergency &amp; Trauma</h3>
+                    <p>Emergency care and ambulance support around the clock on the ground floor.</p>
+                </article>
+                <article>
+                    <picture class="facility-photo">
+                        <source type="image/webp" srcset="img/hospital/5-960.webp" />
+                        <img src="img/hospital/5.png" loading="lazy" alt="Patient and technician at the MRI scanner" />
+                    </picture>
+                    <h3>Diagnostic Imaging &amp; Lab</h3>
+                    <p>MRI, CT, X-ray, ultrasound and pathology services on the basement level.</p>
+                </article>
+                <article>
+                    <picture class="facility-photo">
+                        <source type="image/webp" srcset="img/hospital/4-960.webp" />
+                        <img src="img/hospital/4.png" loading="lazy" alt="Surgical team in an operation theatre" />
+                    </picture>
+                    <h3>Operation Theatres</h3>
+                    <p>Dedicated surgical suites with real-time patient monitoring during procedures.</p>
+                </article>
+                <article>
+                    <picture class="facility-photo bedside">
+                        <source type="image/webp" srcset="img/hospital/7-960.webp" />
+                        <img src="img/hospital/7.png" loading="lazy" alt="A doctor and nurse visiting a patient at her bedside" />
+                    </picture>
+                    <h3>ICU &amp; Patient Rooms</h3>
+                    <p>Intensive care on the fourth floor, with general wards and private rooms on the fifth.</p>
+                </article>
+                <article>
+                    <picture class="facility-photo pharmacy">
+                        <source type="image/webp" srcset="img/hospital/6-960.webp" />
+                        <img src="img/hospital/6.png" loading="lazy" alt="A pharmacist dispensing medicine at the hospital counter" />
+                    </picture>
+                    <h3>24/7 Pharmacy</h3>
+                    <p>Collect prescriptions and speak to a pharmacist on the ground floor, day or night.</p>
+                </article>
+                <article>
+                    <picture class="facility-photo">
+                        <source type="image/webp" srcset="img/hospital/3-960.webp" />
+                        <img src="img/hospital/3.png" loading="lazy" alt="Sanjeevani’s team of doctors and nurses" />
+                    </picture>
+                    <h3>Specialist Clinics</h3>
+                    <p>Consult a specialist in medicine or surgery for yourself or your child.</p>
+                </article>
+            </div>
+        </section>
+
+        <section id="specialities" class="home-section" aria-labelledby="specialities-title">
+            <h2 id="specialities-title">Specialities <span>by Floor</span></h2>
+            <div class="floor-guide">
+                <div>
+                    <h3>Ground floor</h3>
+                    <ul><li>General Medicine</li><li>Paediatrics</li><li>Physiotherapy</li><li>Emergency &amp; Casualty</li></ul>
+                </div>
+                <div>
+                    <h3>First floor</h3>
+                    <ul><li>Cardiology</li><li>Orthopaedics</li><li>Obstetrics &amp; Gynaecology</li><li>General Surgery</li></ul>
+                </div>
+                <div>
+                    <h3>Second floor</h3>
+                    <ul><li>Neurology</li><li>Gastroenterology</li><li>Pulmonology</li><li>Nephrology</li><li>Urology</li></ul>
+                </div>
+                <div>
+                    <h3>Third floor</h3>
+                    <ul><li>ENT</li><li>Ophthalmology</li><li>Dermatology</li><li>Psychiatry</li><li>Dental</li></ul>
+                </div>
+                <div>
+                    <h3>Fourth floor</h3>
+                    <ul><li>Oncology</li><li>Critical Care</li></ul>
+                </div>
+            </div>
         </section>
     </main>
-
-    <script src="/js/api.js"></script>
-    <script src="/js/nav.js"></script>
-    <script src="/js/auth.js"></script>
+    <footer class="site-footer">
+        <span>Sanjeevani Multispeciality Hospital · Ahmedabad</span>
+        <a href="/pages/register.html">Register as a patient</a>
+        <a href="#home-view">Back to top ↑</a>
+    </footer>
 </body>
 </html>

@@ -93,6 +93,27 @@ Health endpoints:
 
 Both return `{"status":"ok","mongo":true}` when MongoDB is reachable.
 
+## Homepage and login carousels
+
+Visit `/` to see the homepage, including when signed in. Sign-in opens the user's workspace. Use the sidebar logo to return to the homepage and **My workspace** to go back. **Find a Doctor** and **Book Appointment** keep the selected destination through sign-in or patient registration.
+
+The two login views share the existing form and authentication endpoint. The selected view controls the heading and artwork. The authenticated account determines permissions and the destination after sign-in. Patient registration is available in the Patient view.
+
+| View | Path | Optional visibility setting |
+|---|---|---|
+| Hospital homepage | `/` | `ShowOnHomepage` |
+| Patient Login (default) | `/pages/login.html?portal=patient` | `ShowOnPatientLogin` |
+| Admin Login | `/pages/login.html?portal=admin` | `ShowOnAdminLogin` |
+
+All seven images are public, including those displayed on login pages. Use only artwork approved for public display. Each setting defaults to `true`. Add `ShowOnAdminLogin: false` to a slide to exclude it from Admin Login, or `active: false` to disable it in every carousel.
+
+1. Put the new artwork in `src/Hms.Api/wwwroot/img/hospital/`. A 2:1 landscape image fills the banner area. Keep important details clear of the lower-right arrows and bottom-centre controls.
+2. In `src/Hms.Api/wwwroot/js/hospital-slides.js`, duplicate a slide object. Set `src` to the original image path starting with `img/hospital/`, write descriptive `alt` text and set a unique numeric `order`. The smallest number plays first.
+3. Optionally set `webpSrc` to the optimized WebP copy, `mobileSrc` to a smaller image for screens up to 760 pixels wide and `href` to the destination when clicked. Omit any unused fields. If an optimized copy fails to load, the page retries the original file.
+4. Reload each applicable page. To reorder slides, change their order numbers. To remove a slide, delete its object. The facility cards in `index.html` reuse the artwork for slides 2 through 7, so keep those files while the cards reference them.
+
+The introductory picture in `index.html` is also the fallback when JavaScript is unavailable. Keep its image files in place or update the picture when replacing that artwork. The slideshow advances every five seconds. Hovering or focusing within it pauses playback. Use the arrows, dots, swipe gestures or the keyboard's left, right, Home and End keys to navigate. Reduced-motion mode starts paused and disables transitions.
+
 ## Seeding
 
 On startup the app:

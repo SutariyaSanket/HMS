@@ -52,9 +52,9 @@ function renderUsers(items) {
 async function loadUsers() {
     setMessage('users-message', 'Loading users...', 'loading');
     try {
-        const query = new URLSearchParams({ page: '1', pageSize: '50' });
+        const query = new URLSearchParams();
         if (usersState.search) query.set('search', usersState.search);
-        const result = await api.get(`/users?${query.toString()}`);
+        const result = await api.getAll(`/users?${query.toString()}`);
         renderUsers(result.items || []);
         setMessage('users-message', '', '');
     } catch (error) {
@@ -79,12 +79,13 @@ async function createUser(event) {
         return;
     }
 
-    const button = event.currentTarget.querySelector('button[type="submit"]');
+    const form = event.currentTarget;
+    const button = form.querySelector('button[type="submit"]');
     setBusy(button, true, 'Creating...');
     try {
-        await api.post('/users', { fullName, email, role, password });
-        showToast('User created.');
-        event.currentTarget.reset();
+        const created = await api.post('/users', { fullName, email, role, password });
+        showToast(`User created: ${created?.fullName || fullName}.`);
+        form.reset();
         await loadUsers();
     } catch (error) {
         showFormError('user-error', error.message);
@@ -94,7 +95,7 @@ async function createUser(event) {
 }
 
 async function initUsersPage() {
-    if (!requireAuth()) return;
+    if (!(await requireAuth())) return;
     const user = getStoredUser();
     if (!user || user.role !== 'Admin') {
         setMessage('users-message', 'This page is for administrators only.', 'error');

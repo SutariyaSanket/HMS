@@ -13,19 +13,23 @@ public class DoctorService
     private readonly IUserRepository _users;
     private readonly UserService _userService;
     private readonly SlotService _slotService;
+    private readonly IAppointmentRepository? _appointments;
+    private readonly IDoctorScheduleRepository? _schedules;
 
     public DoctorService(
         IDoctorRepository doctors,
         IDepartmentRepository departments,
         IUserRepository users,
         UserService userService,
-        SlotService slotService)
+        SlotService slotService, IAppointmentRepository? appointments = null, IDoctorScheduleRepository? schedules = null)
     {
         _doctors = doctors;
         _departments = departments;
         _users = users;
         _userService = userService;
         _slotService = slotService;
+        _appointments = appointments;
+        _schedules = schedules;
     }
 
     public async Task<PagedResult<DoctorDto>> ListAsync(
@@ -70,7 +74,7 @@ public class DoctorService
         return await ToDtoAsync(doctor);
     }
 
-    public async Task<List<SlotDto>> GetSlotsAsync(string id, string? date)
+    public async Task<List<SlotDto>> GetSlotsAsync(string id, string? date, string? movingVisitId = null)
     {
         EnsureValidId(id);
 
@@ -87,7 +91,9 @@ public class DoctorService
             throw ApiException.Validation("A valid date in YYYY-MM-DD format is required.");
         }
 
-        return await _slotService.GetSlotsAsync(doctor, parsedDate);
+        if (parsedDate.Year is < 1900 or > 9998) throw ApiException.Validation("Invalid date.");
+        if (await _departments.FindByIdAsync(doctor.DepartmentId) is { IsActive: false }) return [];
+        return await _slotService.GetSlotsAsync(doctor, parsedDate, movingVisitId);
     }
 
     public async Task<DoctorDto> CreateAsync(CurrentUser current, CreateDoctorRequest request)
@@ -158,12 +164,42 @@ public class DoctorService
         var department = await GetDepartmentAsync(request.DepartmentId);
         var availability = ValidateAvailability(request.Availability);
 
+        var hoursChanged = doctor.SlotMinutes != request.SlotMinutes ||
+            !doctor.Availability.Select(x => (x.DayOfWeek, x.StartTime, x.EndTime)).Order()
+                .SequenceEqual(availability.Select(x => (x.DayOfWeek, x.StartTime, x.EndTime)).Order());
+        var review = hoursChanged || !request.IsActive || doctor.DepartmentId != department.Id;
         doctor.DepartmentId = department.Id;
         doctor.DepartmentCode = department.Code;
         doctor.Specialization = request.Specialization.Trim();
         doctor.Qualification = request.Qualification.Trim();
         doctor.ConsultationFee = request.ConsultationFee;
-        doctor.Availability = availability;
+        if (hoursChanged)
+        {
+            if (_schedules != null)
+            {
+                // Keep session capacities when editing hours from the older doctor form.
+                var stored = await _schedules.ListByDoctorAsync(id);
+                foreach (var day in stored)
+                {
+                    day.Sessions = availability.Where(x => x.DayOfWeek == day.DayOfWeek).Select(window =>
+                    {
+                        var prior = day.Sessions.FirstOrDefault(x => x.Start == window.StartTime && x.End == window.EndTime);
+                        var minutes = prior != null && doctor.SlotMinutes == request.SlotMinutes
+                            ? prior.SlotMinutes : request.SlotMinutes;
+                        window.SlotMinutes = minutes;
+                        return new ScheduleSession
+                        {
+                            Start = window.StartTime, End = window.EndTime, SlotMinutes = minutes,
+                            MaxPatients = prior?.MaxPatients ?? Math.Max(1,
+                                (int)(TimeSpan.Parse(window.EndTime) - TimeSpan.Parse(window.StartTime)).TotalMinutes / minutes)
+                        };
+                    }).ToList();
+                    day.IsOff = day.Sessions.Count == 0;
+                }
+                if (stored.Count != 0) await _schedules.UpsertManyAsync(id, stored);
+            }
+            doctor.Availability = availability;
+        }
         doctor.SlotMinutes = request.SlotMinutes;
         doctor.IsActive = request.IsActive;
 
@@ -200,7 +236,15 @@ public class DoctorService
         await _doctors.UpdateAsync(doctor);
 
         var user = await _users.FindByIdAsync(doctor.UserId);
-
+        if (user != null && (user.IsActive != doctor.IsActive || user.FullName != doctor.FullName))
+        {
+            if (user.IsActive && !doctor.IsActive) user.SessionVersion++;
+            user.IsActive = doctor.IsActive;
+            user.FullName = doctor.FullName;
+            await _users.UpdateAsync(user);
+        }
+        if (review && _appointments != null)
+            await _appointments.FlagFutureAppointmentsForRescheduleAsync(doctor.Id, DateTime.UtcNow, null);
         return ToDto(doctor, department, user);
     }
 
@@ -212,6 +256,8 @@ public class DoctorService
         var doctor = await _doctors.FindByIdAsync(id)
             ?? throw ApiException.NotFound("Doctor not found.");
 
+        if (_appointments != null)
+            await _appointments.FlagFutureAppointmentsForRescheduleAsync(doctor.Id, DateTime.UtcNow, null);
         doctor.IsActive = false;
         await _doctors.UpdateAsync(doctor);
 
@@ -221,6 +267,7 @@ public class DoctorService
 
             if (user is not null)
             {
+                if (user.IsActive) user.SessionVersion++;
                 user.IsActive = false;
                 await _users.UpdateAsync(user);
             }

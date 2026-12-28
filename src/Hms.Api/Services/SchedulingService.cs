@@ -43,7 +43,9 @@ public class SchedulingService
             return BuildFromAvailability(doctor);
         }
 
-        return stored.Select(ToDto).OrderBy(day => day.DayOfWeek).ToList();
+        return stored.Select(ToDto).Concat(BuildFromAvailability(doctor)
+            .Where(day => stored.All(saved => saved.DayOfWeek != day.DayOfWeek)))
+            .OrderBy(day => day.DayOfWeek).ToList();
     }
 
     public async Task<List<DoctorScheduleDto>> UpdateDoctorScheduleAsync(
@@ -92,9 +94,9 @@ public class SchedulingService
                         throw ApiException.Validation("Session times must use HH:mm format.");
                     }
 
-                    if (start >= end)
+                    if (start >= end || (end - start).TotalMinutes < session.SlotMinutes)
                     {
-                        throw ApiException.Validation("Session start must be before end.");
+                        throw ApiException.Validation("A session must fit at least one slot.");
                     }
 
                     ordered.Add((start, end, new ScheduleSession
@@ -123,6 +125,7 @@ public class SchedulingService
                     {
                         DayOfWeek = day.DayOfWeek,
                         StartTime = item.Session.Start,
+                        SlotMinutes = item.Session.SlotMinutes,
                         EndTime = item.Session.End
                     });
                     slotMinutes ??= item.Session.SlotMinutes;
@@ -138,6 +141,16 @@ public class SchedulingService
             });
         }
 
+        var previous = await GetDoctorScheduleAsync(doctorId);
+        var changed = schedules.Where(day => !previous.Any(old => old.DayOfWeek == day.DayOfWeek &&
+            old.IsOff == day.IsOff && old.Sessions.Select(s => (s.Start, s.End, s.SlotMinutes, s.MaxPatients))
+                .SequenceEqual(day.Sessions.Select(s => (s.Start, s.End, s.SlotMinutes, s.MaxPatients)))))
+            .Select(day => day.DayOfWeek).ToHashSet();
+        foreach (var window in doctor.Availability.Where(w => !seenDays.Contains(w.DayOfWeek)))
+        {
+            window.SlotMinutes ??= doctor.SlotMinutes;
+            availability.Add(window);
+        }
         await _schedules.UpsertManyAsync(doctorId, schedules);
         doctor.Availability = availability;
 
@@ -147,6 +160,16 @@ public class SchedulingService
         }
 
         await _doctors.UpdateAsync(doctor);
+
+        // Preserve bookings and surface changed days for review within the booking horizon.
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var today = _slotService.GetClinicDate(now);
+        for (var date = today; date <= today.AddDays(30); date = date.AddDays(1))
+        {
+            if (!changed.Contains((int)date.DayOfWeek)) continue;
+            var (from, to) = _slotService.GetUtcDayRange(date);
+            await _appointments.FlagFutureAppointmentsForRescheduleAsync(doctorId, from < now ? now : from, to);
+        }
 
         return schedules.Select(ToDto).OrderBy(day => day.DayOfWeek).ToList();
     }
@@ -164,6 +187,7 @@ public class SchedulingService
         var start = DateOnly.FromDateTime(request.StartDate);
         var end = DateOnly.FromDateTime(request.EndDate);
 
+        if (start.Year < 1900 || end.Year > 9998) throw ApiException.Validation("Invalid leave dates.");
         if (end < start)
         {
             throw ApiException.Validation("End date must be on or after start date.");
@@ -235,6 +259,7 @@ public class SchedulingService
         };
 
         await _holidays.InsertAsync(holiday);
+        await FlagHolidayAsync(holiday);
         return ToDto(holiday);
     }
 
@@ -252,7 +277,32 @@ public class SchedulingService
         holiday.AppliesTo = string.IsNullOrWhiteSpace(request.AppliesTo) ? "All" : request.AppliesTo.Trim();
         holiday.RecurringAnnual = request.RecurringAnnual;
         await _holidays.UpdateAsync(holiday);
+        await FlagHolidayAsync(holiday);
         return ToDto(holiday);
+    }
+
+    private async Task FlagHolidayAsync(Holiday holiday)
+    {
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var today = _slotService.GetClinicDate(now);
+        var date = DateOnly.FromDateTime(holiday.Date);
+        if (holiday.RecurringAnnual)
+        {
+            var match = Enumerable.Range(0, 31).Select(today.AddDays)
+                .FirstOrDefault(day => day.Month == date.Month && day.Day == date.Day);
+            if (match == default) return;
+            date = match;
+        }
+        if (date < today || date > today.AddDays(30)) return;
+        var (from, to) = _slotService.GetUtcDayRange(date);
+        var doctors = await _doctors.ListAsync(null, null, 0, int.MaxValue);
+        foreach (var doctor in doctors)
+        {
+            if (string.Equals(doctor.DepartmentCode, "EMR", StringComparison.OrdinalIgnoreCase)) continue;
+            if (!string.Equals(holiday.AppliesTo, "All", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(holiday.AppliesTo, doctor.DepartmentCode, StringComparison.OrdinalIgnoreCase)) continue;
+            await _appointments.FlagFutureAppointmentsForRescheduleAsync(doctor.Id, from < now ? now : from, to);
+        }
     }
 
     public async Task DeleteHolidayAsync(CurrentUser current, string id)
@@ -284,8 +334,8 @@ public class SchedulingService
                 {
                     Start = window.StartTime,
                     End = window.EndTime,
-                    SlotMinutes = doctor.SlotMinutes,
-                    MaxPatients = Math.Max(1, (int)((TimeSpan.Parse(window.EndTime) - TimeSpan.Parse(window.StartTime)).TotalMinutes / doctor.SlotMinutes))
+                    SlotMinutes = window.SlotMinutes ?? doctor.SlotMinutes,
+                    MaxPatients = Math.Max(1, (int)((TimeSpan.Parse(window.EndTime) - TimeSpan.Parse(window.StartTime)).TotalMinutes / (window.SlotMinutes ?? doctor.SlotMinutes)))
                 }).ToList()
             });
         }

@@ -4,6 +4,8 @@ namespace Hms.Api.Dtos;
 
 public class AppointmentDto
 {
+    public string? FollowUpOfId { get; set; }
+
     public string Id { get; set; } = string.Empty;
 
     public string PatientId { get; set; } = string.Empty;
@@ -27,6 +29,8 @@ public class AppointmentDto
     public string Type { get; set; } = string.Empty;
 
     public int TokenNumber { get; set; }
+
+    public bool HasSignedSummary { get; set; }
 
     public string Reason { get; set; } = string.Empty;
 
@@ -67,6 +71,8 @@ public class VitalsDto
 
 public class CreateAppointmentRequest
 {
+    public string? FollowUpOfId { get; set; }
+
     public string? PatientId { get; set; }
 
     [Required]

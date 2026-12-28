@@ -149,6 +149,23 @@ public class AuthServiceTests
     private AuthService CreateService() =>
         new(_userService, _patientRepository, _tokenService);
 
+    [Fact]
+    public async Task RegistrationRequiresVerificationInsteadOfLinkingOnPhoneAndBirthDate()
+    {
+        var service = CreateService();
+        var request = new RegisterRequest
+        {
+            FullName = "Demo", Phone = "9000000011", DateOfBirth = new DateTime(1999, 5, 1),
+            Gender = "Other", Email = "first@example.invalid", Password = Guid.NewGuid().ToString()
+        };
+        var original = await service.RegisterAsync(request);
+        request.Email = "second@example.invalid";
+        var conflict = await Assert.ThrowsAsync<ApiException>(() => service.RegisterAsync(request));
+        Assert.Equal(409, conflict.StatusCode);
+        Assert.Equal(original.User.Id, Assert.Single(_patientRepository.Patients).UserId);
+        Assert.Null(await _userService.FindByEmailAsync(request.Email));
+    }
+
     private sealed class FakePatientRepository : IPatientRepository
     {
         public List<Patient> Patients { get; } = new();
@@ -170,6 +187,12 @@ public class AuthServiceTests
 
         public Task<long> CountAsync(string? search) =>
             Task.FromResult((long)Patients.Count);
+
+        public Task<bool> PossibleDuplicateAsync(string phone, DateTime birthDate) =>
+            Task.FromResult(Patients.Any(p => p.Phone == phone && p.DateOfBirth == birthDate));
+
+        public Task<(List<Patient> Items, long Total)> AssignedAsync(string doctorId, string? search, int skip, int limit) =>
+            throw new NotSupportedException();
 
         public Task InsertAsync(Patient patient)
         {
@@ -203,6 +226,9 @@ public class AuthServiceTests
 
         public Task<long> CountAsync(string? search) =>
             Task.FromResult((long)_users.Count);
+
+        public Task<long> CountActiveAdminsAsync() =>
+            Task.FromResult(_users.LongCount(x => x.Role == Roles.Admin && x.IsActive));
 
         public Task InsertAsync(User user)
         {

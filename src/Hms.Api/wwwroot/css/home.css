@@ -1,0 +1,349 @@
+.hospital-home {
+    --gutter: max(5%, (100% - 1320px) / 2);
+    color: var(--navy);
+    background: white;
+    overflow-x: visible;
+}
+
+.hospital-home :where(a:not(.skip-link)) {
+    color: inherit;
+}
+
+.site-header,
+.site-footer {
+    display: flex;
+    align-items: center;
+    gap: clamp(1rem, 2.2vw, 2.5rem);
+    padding-inline: var(--gutter);
+}
+
+.site-header {
+    position: relative;
+    z-index: 2;
+    box-shadow: 0 2px 12px #00345912;
+}
+
+.site-header a {
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+    font-size: .95rem;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.site-header .hospital-brand {
+    gap: .8rem;
+    color: #074888;
+    font-size: 1.56rem;
+    font-weight: 750;
+    letter-spacing: -.035em;
+    line-height: 1.15;
+}
+
+.hospital-brand img {
+    display: block;
+    width: 7.5rem;
+    height: auto;
+    margin-left: -1rem;
+}
+
+.hospital-brand small {
+    display: block;
+    margin-top: .28rem;
+    font-size: .57rem;
+    letter-spacing: .09em;
+    color: var(--teal);
+    text-transform: uppercase;
+}
+
+.site-header nav {
+    display: flex;
+    align-items: center;
+    margin-left: auto;
+    gap: clamp(1.25rem, 2.3vw, 2.45rem);
+}
+
+.site-header nav a {
+    position: relative;
+    padding-block: .75rem;
+}
+
+.site-header nav a:hover,
+.site-header nav a[aria-current] {
+    color: var(--teal);
+}
+
+.site-header nav a[aria-current]::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: 3px;
+    background: var(--teal);
+    border-radius: 2px;
+}
+
+.site-header .sign-in {
+    border-left: 1px solid #d6e6ed;
+    padding: .2rem 0 .2rem clamp(1.25rem, 2.3vw, 2.45rem);
+}
+
+.site-header .book-link {
+    padding: .8rem 1.25rem;
+    border-radius: .65rem;
+    color: white;
+    background: var(--teal);
+    transition: background .2s;
+}
+
+.site-header .book-link:hover {
+    background: #006267;
+}
+
+.hospital-home .nav-toggle {
+    display: none;
+}
+
+.home-section {
+    padding: clamp(2.25rem, 4.2vw, 4.5rem) var(--gutter);
+}
+
+#facilities {
+    background: #f2f9fb;
+}
+
+.home-section h2 {
+    font-size: clamp(1.75rem, 2.6vw, 2.65rem);
+    font-weight: 700;
+    text-align: center;
+    line-height: 1.2;
+    letter-spacing: -.035em;
+    margin-bottom: clamp(1.5rem, 2.5vw, 2.25rem);
+}
+
+.home-section h2 span {
+    color: var(--teal);
+}
+
+.facility-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(1rem, 2vw, 1.75rem);
+}
+
+.facility-grid article {
+    border-radius: 1rem;
+    background: white;
+    box-shadow: 0 4px 20px #003b6410;
+    overflow: hidden;
+    padding-bottom: 1.5rem;
+}
+
+.facility-photo {
+    display: block;
+    position: relative;
+    overflow: hidden;
+    aspect-ratio: 2 / 1;
+}
+
+/* Use the photograph on the right of each ad for the card thumbnail. */
+.facility-photo img {
+    position: absolute;
+    width: 200%;
+    height: auto;
+    right: 0;
+    top: -42%;
+    transition: transform .4s ease;
+    transform-origin: 75% 50%;
+}
+
+.facility-photo.bedside img {
+    top: -19%;
+}
+
+.facility-photo.pharmacy img {
+    top: -62%;
+}
+
+.facility-grid article:hover img {
+    transform: scale(1.04);
+}
+
+.home-section h3 {
+    font-size: clamp(1.1rem, 1.5vw, 1.35rem);
+    line-height: 1.25;
+    font-weight: 670;
+    letter-spacing: -.02em;
+}
+
+.facility-grid h3 {
+    margin: 1.3rem 1.4rem .5rem;
+}
+
+.facility-grid p,
+.floor-guide ul {
+    margin: 0 1.4rem;
+    font-size: .96rem;
+    color: #426079;
+}
+
+.floor-guide {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 1.75rem;
+}
+
+.floor-guide h3 {
+    color: var(--teal);
+    padding-bottom: .65rem;
+    border-bottom: 1px solid #dbe9ef;
+    font-size: 1.1rem;
+}
+
+.floor-guide ul {
+    padding: 0;
+    margin: 0;
+    line-height: 2;
+    list-style: none;
+}
+
+.site-footer {
+    flex-wrap: wrap;
+    justify-content: center;
+    padding-block: 1.75rem;
+    background: var(--navy);
+    color: white;
+    font-size: .9rem;
+    text-align: center;
+}
+
+.site-footer span {
+    margin-right: auto;
+}
+
+.site-footer a {
+    font-weight: 600;
+}
+
+@media (min-width: 1131px) and (max-width: 1250px) {
+    .site-header,
+    .site-header nav {
+        gap: 1rem;
+    }
+}
+
+@media (max-width: 1130px) {
+    .site-header {
+        gap: .65rem;
+        padding-block: .25rem;
+    }
+
+    .site-header nav {
+        display: none;
+        position: absolute;
+        inset: 100% 0 auto;
+        padding: .5rem var(--gutter) 1rem;
+        background: white;
+        box-shadow: 0 12px 20px #0832531a;
+    }
+
+    .site-header nav.open {
+        display: grid;
+        gap: 0;
+        justify-items: start;
+    }
+
+    .site-header .sign-in {
+        padding: .75rem 0;
+        border: none;
+    }
+
+    .hospital-home .nav-toggle {
+        display: grid;
+        order: 1;
+        width: 2.5rem;
+        height: 2.75rem;
+    }
+
+    .nav-toggle svg {
+        width: 1.5rem;
+        height: 1.5rem;
+    }
+
+    .site-header .book-link {
+        margin-left: auto;
+    }
+
+    .floor-guide {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 900px) {
+    .facility-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .site-footer span {
+        width: 100%;
+    }
+}
+
+@media (max-width: 760px) {
+    .floor-guide {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 610px) {
+    .hospital-brand span {
+        display: none;
+    }
+
+    .hospital-brand img {
+        width: 6rem;
+        margin-left: -.65rem;
+    }
+
+    .site-header .book-link {
+        font-size: .81rem;
+        padding: .72rem .85rem;
+        gap: .35rem;
+    }
+
+    .facility-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .facility-photo {
+        aspect-ratio: 2.15;
+    }
+
+    .floor-guide ul {
+        font-size: .9rem;
+        line-height: 1.7;
+    }
+}
+
+@media (max-width: 370px) {
+    .site-header {
+        gap: .25rem;
+    }
+
+    .book-link svg {
+        display: none;
+    }
+
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hospital-home *,
+    .hospital-home *::before {
+        transition: none !important;
+    }
+
+    .facility-grid article:hover img {
+        transform: none;
+    }
+}

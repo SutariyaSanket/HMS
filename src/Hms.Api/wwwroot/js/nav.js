@@ -12,6 +12,7 @@ const NAV_LINKS = {
         { label: 'Appointments', href: '/pages/appointments.html' },
         { label: 'Invoices', href: '/pages/invoices.html' },
         { label: 'Users', href: '/pages/users.html' },
+        { label: 'Audit log', href: '/pages/audit.html' },
         { label: 'Reports', href: '/pages/reports.html' }
     ],
     Receptionist: [
@@ -33,7 +34,11 @@ const NAV_LINKS = {
         { label: 'Nurse Station', href: '/pages/nurse.html' },
         { label: 'Doctors', href: '/pages/doctors.html' }
     ],
+    LabTechnician: [
+        { label: 'Lab Reports', href: '/pages/reports.html' }
+    ],
     Patient: [
+        { label: 'Dashboard', href: roleHomePath('Patient') },
         { label: 'Doctors', href: '/pages/doctors.html' },
         { label: 'Book Appointment', href: '/pages/book-appointment.html' },
         { label: 'My Appointments', href: '/pages/appointments.html' },
@@ -42,17 +47,6 @@ const NAV_LINKS = {
         { label: 'My Profile', href: '/pages/patient-detail.html?me=1' }
     ]
 };
-
-function roleHomePath(role) {
-    switch (role) {
-        case 'Admin': return '/pages/dashboard.html';
-        case 'Doctor': return '/pages/doctor-queue.html';
-        case 'Receptionist': return '/pages/reception.html';
-        case 'Nurse': return '/pages/nurse.html';
-        case 'Patient': return '/pages/doctors.html';
-        default: return '/pages/login.html';
-    }
-}
 
 function createNavLink(link, currentPath) {
     const anchor = document.createElement('a');
@@ -70,15 +64,14 @@ function createNavLink(link, currentPath) {
     return anchor;
 }
 
-function buildNav() {
+async function buildNav() {
     const host = document.getElementById('app-nav');
 
     if (!host || host.dataset.layoutBuilt === '1') {
         return;
     }
 
-    if (!getToken()) {
-        redirectToLogin();
+    if (!(await requireAuth())) {
         return;
     }
 
@@ -103,7 +96,7 @@ function buildNav() {
 
     const brand = document.createElement('a');
     brand.className = 'sidebar-brand';
-    brand.href = roleHomePath(user.role);
+    brand.href = '/';
     brand.setAttribute('aria-label', 'Sanjeevani Hospital home');
     const brandLogo = document.createElement('img');
     brandLogo.className = 'sidebar-brand-logo';
@@ -123,9 +116,13 @@ function buildNav() {
     logout.type = 'button';
     logout.className = 'sidebar-logout';
     logout.textContent = 'Sign out';
-    logout.addEventListener('click', () => {
-        clearSession();
-        window.location.href = HMS_LOGIN_PAGE;
+    logout.addEventListener('click', async () => {
+        logout.disabled = true;
+        logout.textContent = 'Signing out...';
+        if (!await signOut()) {
+            logout.disabled = false;
+            logout.textContent = 'Sign out';
+        }
     });
 
     sidebar.append(brand, nav, logout);
@@ -396,6 +393,79 @@ function confirmDialog(message, options = {}) {
         document.addEventListener('keydown', onKey);
         cancel.focus();
     });
+}
+
+async function requestRegistrationCode(patient) {
+    const verified = await confirmDialog(
+        `Issue a portal registration code for ${patient.fullName} (UHID ${patient.uhid || '\u2014'})? ` +
+        'Confirm you verified this patient in person and matched their date of birth and phone. ' +
+        'Give the code privately only to the patient. It expires in 15 minutes and must never be placed in a URL.',
+        {
+            title: 'Verify patient identity first',
+            confirmLabel: 'Identity verified \u2014 issue code',
+            cancelLabel: 'Cancel'
+        });
+
+    if (!verified) {
+        return null;
+    }
+
+    return api.post(
+        `/patients/${encodeURIComponent(patient.id)}/registration-code`,
+        { identityVerified: true });
+}
+
+function showIssuedRegistrationCode(result) {
+    const card = document.getElementById('registration-code-card');
+    if (!card || !result?.code) {
+        return;
+    }
+
+    document.getElementById('registration-code-value').textContent = result.code;
+    const expiry = result.expiresAt
+        ? new Date(result.expiresAt).toLocaleString('en-GB', {
+            day: '2-digit', month: '2-digit', year: 'numeric',
+            hour: '2-digit', minute: '2-digit'
+        })
+        : '\u2014';
+    document.getElementById('registration-code-expiry').textContent =
+        `Expires ${expiry}. Share privately; this page does not store the code in URLs.`;
+    showFormError('registration-code-error', '');
+    card.hidden = false;
+    card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function hideIssuedRegistrationCode() {
+    const card = document.getElementById('registration-code-card');
+    if (!card) {
+        return;
+    }
+
+    card.hidden = true;
+    const value = document.getElementById('registration-code-value');
+    if (value) value.textContent = '';
+    const expiry = document.getElementById('registration-code-expiry');
+    if (expiry) expiry.textContent = '';
+    showFormError('registration-code-error', '');
+}
+
+async function copyIssuedRegistrationCode() {
+    const value = document.getElementById('registration-code-value')?.textContent?.trim();
+    if (!value) {
+        return;
+    }
+
+    try {
+        if (!navigator.clipboard?.writeText) {
+            throw new Error('Clipboard unavailable.');
+        }
+        await navigator.clipboard.writeText(value);
+        showToast('Registration code copied. Give it privately to the patient.');
+    } catch {
+        showFormError(
+            'registration-code-error',
+            'Copy is unavailable. Select the code and copy it manually.');
+    }
 }
 
 async function loadClinicHolidays(force = false) {

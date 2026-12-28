@@ -141,10 +141,10 @@ function renderPager(total, page, pageSize) {
     next.disabled = page >= totalPages;
 }
 
-function initPatientsPage() {
+async function initPatientsPage() {
     const table = document.getElementById('patients-table');
 
-    if (!table) {
+    if (!table || !(await requireAuth())) {
         return;
     }
 
@@ -199,10 +199,28 @@ function initPatientsPage() {
     loadPatients();
 }
 
-function initPatientDetailPage() {
+let patientDetailState = { patient: null, user: null, formWired: false };
+
+function showProfileEditor(patient, show) {
+    const card = document.getElementById('profile-edit-card');
+    if (!card) return;
+    card.hidden = !show;
+
+    if (show && patient) {
+        const form = document.getElementById('profile-edit-form');
+        form.elements.phone.value = patient.phone || '';
+        form.elements.address.value = patient.address || '';
+        form.elements.emergencyName.value = patient.emergencyContact?.name || '';
+        form.elements.emergencyPhone.value = patient.emergencyContact?.phone || '';
+        showFormError('profile-edit-error', '');
+        card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+}
+
+async function initPatientDetailPage() {
     const container = document.getElementById('patient-detail');
 
-    if (!container) {
+    if (!container || !(await requireAuth())) {
         return;
     }
 
@@ -216,18 +234,90 @@ function initPatientDetailPage() {
     const id = params.get('id');
     const wantsSelf = params.get('me') === '1' || (user.role === 'Patient' && !id);
 
-    loadPatientDetail(wantsSelf ? null : id, user);
+    if (!patientDetailState.formWired) {
+        patientDetailState.formWired = true;
+        document.getElementById('registration-code-copy')?.addEventListener(
+            'click', copyIssuedRegistrationCode);
+        document.getElementById('registration-code-hide')?.addEventListener(
+            'click', hideIssuedRegistrationCode);
+        document.getElementById('profile-cancel')?.addEventListener('click', () => {
+            showProfileEditor(null, false);
+        });
+        document.getElementById('profile-edit-form')?.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            showFormError('profile-edit-error', '');
+            const form = event.currentTarget;
+            const phone = form.elements.phone.value.trim();
+            const address = form.elements.address.value.trim();
+            const emergencyName = form.elements.emergencyName.value.trim();
+            const emergencyPhone = form.elements.emergencyPhone.value.trim();
+
+            if (!phone) {
+                showFormError('profile-edit-error', 'Phone number is required.');
+                return;
+            }
+            if ((emergencyName && !emergencyPhone) || (!emergencyName && emergencyPhone)) {
+                showFormError('profile-edit-error', 'Emergency contact needs both a name and phone.');
+                return;
+            }
+
+            const button = document.getElementById('profile-save');
+            setBusy(button, true, 'Saving...');
+            try {
+                const emergencyContact = emergencyName && emergencyPhone
+                    ? { name: emergencyName, phone: emergencyPhone }
+                    : null;
+                let updated;
+                try {
+                    updated = await api.patch('/patients/me', {
+                        phone,
+                        address: address || null,
+                        emergencyContact
+                    });
+                } catch (patchError) {
+                    // Compatibility while PATCH /patients/me is being deployed:
+                    // PUT /patients/{id} already lets patients edit their own record.
+                    if (patchError.status !== 404 && patchError.status !== 405) throw patchError;
+                    const current = patientDetailState.patient;
+                    updated = await api.put(`/patients/${encodeURIComponent(current.id)}`, {
+                        fullName: current.fullName,
+                        dateOfBirth: current.dateOfBirth,
+                        gender: current.gender,
+                        phone,
+                        address: address || null,
+                        bloodGroup: current.bloodGroup || null,
+                        allergies: current.allergies || null,
+                        emergencyContact
+                    });
+                }
+                patientDetailState.patient = updated;
+                renderPatientDetail(updated, patientDetailState.user);
+                showProfileEditor(null, false);
+                showToast('Contact details updated.');
+            } catch (error) {
+                showFormError('profile-edit-error', error.message);
+            } finally {
+                setBusy(button, false);
+            }
+        });
+    }
+
+    await loadPatientDetail(wantsSelf ? null : id, user);
 }
 
 async function loadPatientDetail(id, user) {
     setMessage('detail-message', 'Loading patient…', 'loading');
     document.getElementById('patient-detail').hidden = true;
+    hideIssuedRegistrationCode();
+    showProfileEditor(null, false);
 
     try {
         const patient = id
             ? await api.get(`/patients/${encodeURIComponent(id)}`)
             : await api.get('/patients/me');
 
+        patientDetailState.patient = patient;
+        patientDetailState.user = user;
         renderPatientDetail(patient, user);
         setMessage('detail-message', '', '');
         document.getElementById('patient-detail').hidden = false;
@@ -239,15 +329,18 @@ async function loadPatientDetail(id, user) {
 function renderPatientDetail(patient, user) {
     const fields = {
         name: patient.fullName,
+        uhid: patient.uhid || '—',
         userId: patient.userId || 'Walk-in (no linked account)',
         dob: formatDate(patient.dateOfBirth),
         gender: patient.gender,
         phone: patient.phone,
         address: patient.address || '—',
         bloodGroup: patient.bloodGroup || '—',
+        allergies: patient.allergies || 'None known',
         emergencyContact: patient.emergencyContact
             ? `${patient.emergencyContact.name} · ${patient.emergencyContact.phone}`
-            : '—'
+            : '—',
+        registeredOn: patient.registeredOn ? formatDate(patient.registeredOn) : '—'
     };
 
     Object.entries(fields).forEach(([key, value]) => {
@@ -261,14 +354,51 @@ function renderPatientDetail(patient, user) {
     const actions = document.getElementById('detail-actions');
     actions.replaceChildren();
 
-    const canEdit = canEditPatients(user.role) || user.role === 'Patient';
+    if (user.role === 'Patient') {
+        const profile = document.createElement('button');
+        profile.type = 'button';
+        profile.className = 'button secondary';
+        profile.textContent = 'Update contact details';
+        profile.addEventListener('click', () => showProfileEditor(patient, true));
+        actions.append(profile);
 
-    if (canEdit) {
+        const history = document.createElement('a');
+        history.className = 'button secondary';
+        history.href = '/pages/patient-history.html';
+        history.textContent = 'View medical history';
+        actions.append(history);
+    }
+
+    if (canEditPatients(user.role)) {
         const edit = document.createElement('a');
         edit.className = 'button secondary';
         edit.href = patientFormUrl(patient.id);
         edit.textContent = 'Edit';
         actions.append(edit);
+    }
+
+    if (canEditPatients(user.role) && !patient.userId) {
+        const link = document.createElement('button');
+        link.type = 'button';
+        link.className = 'button secondary';
+        link.textContent = 'Issue portal registration code';
+        link.addEventListener('click', async () => {
+            setBusy(link, true, 'Checking identity...');
+            try {
+                const result = await requestRegistrationCode(patient);
+                if (result) {
+                    showIssuedRegistrationCode(result);
+                    showToast('Registration code issued. Share it privately with the patient.');
+                }
+            } catch (error) {
+                const card = document.getElementById('registration-code-card');
+                if (card) card.hidden = false;
+                showFormError('registration-code-error', error.message);
+            } finally {
+                setBusy(link, false);
+            }
+        });
+        actions.append(link);
     }
 
     if (user.role === 'Admin') {
@@ -303,10 +433,10 @@ function renderPatientDetail(patient, user) {
     }
 }
 
-function initPatientFormPage() {
+async function initPatientFormPage() {
     const form = document.getElementById('patient-form');
 
-    if (!form) {
+    if (!form || !(await requireAuth())) {
         return;
     }
 
@@ -325,8 +455,8 @@ function initPatientFormPage() {
         return;
     }
 
-    if (user.role === 'Patient' && !id) {
-        setMessage('form-error', 'Only staff can register new patients.', 'error');
+    if (user.role === 'Patient') {
+        setMessage('form-error', 'Patients can update contact details from their profile page.', 'error');
         form.hidden = true;
         return;
     }
@@ -381,6 +511,9 @@ async function prefillPatientForm(id) {
         form.elements.phone.value = patient.phone;
         form.elements.address.value = patient.address || '';
         form.elements.bloodGroup.value = patient.bloodGroup || '';
+        if (form.elements.allergies) {
+            form.elements.allergies.value = patient.allergies || '';
+        }
         form.elements.emergencyName.value = patient.emergencyContact?.name || '';
         form.elements.emergencyPhone.value = patient.emergencyContact?.phone || '';
 
@@ -398,6 +531,7 @@ function collectPatientForm(form) {
     const phone = form.elements.phone.value.trim();
     const address = form.elements.address.value.trim();
     const bloodGroup = form.elements.bloodGroup.value.trim();
+    const allergies = form.elements.allergies ? form.elements.allergies.value.trim() : '';
     const emergencyName = form.elements.emergencyName.value.trim();
     const emergencyPhone = form.elements.emergencyPhone.value.trim();
 
@@ -427,6 +561,7 @@ function collectPatientForm(form) {
         phone,
         address: address || null,
         bloodGroup: bloodGroup || null,
+        allergies: allergies || null,
         emergencyContact: emergencyName && emergencyPhone
             ? { name: emergencyName, phone: emergencyPhone }
             : null

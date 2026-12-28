@@ -8,9 +8,16 @@ function dayName(day) {
 function renderDoctorDetail(doctor) {
     const values = {
         'doctor-name': doctor.fullName,
+        'doctor-registration': doctor.registrationNo,
+        'doctor-gender': doctor.gender,
         'doctor-specialization': doctor.specialization,
         'doctor-department': doctor.departmentName,
         'doctor-qualification': doctor.qualification,
+        'doctor-experience': doctor.experienceYears ? `${doctor.experienceYears} years` : '',
+        'doctor-phone': doctor.phone,
+        'doctor-room': doctor.room,
+        'doctor-status': doctor.isActive === false ? 'Inactive' : 'Active',
+        'doctor-email': doctor.email,
         'doctor-fee': Number(doctor.consultationFee).toFixed(2)
     };
     Object.entries(values).forEach(([id, value]) => { document.getElementById(id).textContent = value || '—'; });
@@ -23,7 +30,7 @@ function renderDoctorDetail(doctor) {
         edit.hidden = false;
     }
     const book = document.getElementById('book-doctor');
-    if (['Admin', 'Receptionist', 'Patient'].includes(getStoredUser()?.role)) {
+    if (doctor.isActive !== false && doctor.departmentCode !== 'EMR' && ['Admin', 'Receptionist', 'Patient'].includes(getStoredUser()?.role)) {
         book.href = `/pages/book-appointment.html?doctorId=${encodeURIComponent(doctor.id)}` +
             `&departmentId=${encodeURIComponent(doctor.departmentId)}`;
         book.hidden = false;
@@ -37,11 +44,20 @@ async function loadFreeSlots() {
     if (!date) { setMessage('slots-message', 'Choose a date to view free slots.', 'empty'); return; }
     setMessage('slots-message', 'Loading free slots…', 'loading');
     try {
-        const slots = await api.get(`/doctors/${encodeURIComponent(selectedDoctorId)}/slots?date=${encodeURIComponent(date)}`);
+        const schedule = await api.get(`/doctors/${encodeURIComponent(selectedDoctorId)}/slots?date=${encodeURIComponent(date)}`);
+        if (date !== document.getElementById('slot-date').value) return;
+        const slots = schedule.filter(slot => slot.status === 'Available');
+        const book = document.getElementById('book-doctor');
         if (slots.length === 0) { setMessage('slots-message', 'No free slots for this date.', 'empty'); return; }
         slots.forEach((slot) => {
             const item = document.createElement('li');
             item.textContent = `${formatTimeInZone(slot.startTime, clinicTimeZone)} – ${formatTimeInZone(slot.endTime, clinicTimeZone)}`;
+            if (!book.hidden) {
+                const link = document.createElement('a');
+                link.href = book.href + '&' + new URLSearchParams({ date, start: slot.startTime });
+                link.textContent = item.textContent;
+                item.replaceChildren(link);
+            }
             list.append(item);
         });
         setMessage('slots-message', '', '');
@@ -52,7 +68,7 @@ async function loadFreeSlots() {
 
 async function initDoctorDetail() {
     const section = document.getElementById('doctor-detail');
-    if (!section || !requireAuth()) return;
+    if (!section || !(await requireAuth())) return;
     selectedDoctorId = new URLSearchParams(window.location.search).get('id');
     if (!selectedDoctorId) { setMessage('doctor-detail-message', 'Doctor not found.', 'error'); return; }
     setMessage('doctor-detail-message', 'Loading doctor…', 'loading');

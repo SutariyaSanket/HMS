@@ -77,6 +77,7 @@ public class AppointmentService
     private readonly IDoctorScheduleRepository? _schedules;
     private readonly IDepartmentRepository? _departments;
     private readonly ILogger<AppointmentService>? _logger;
+    private readonly VisitBilling? _billing;
 
     public AppointmentService(
         IAppointmentRepository appointments,
@@ -88,7 +89,8 @@ public class AppointmentService
         IHolidayRepository? holidays = null,
         IDoctorScheduleRepository? schedules = null,
         IDepartmentRepository? departments = null,
-        ILogger<AppointmentService>? logger = null)
+        ILogger<AppointmentService>? logger = null,
+        VisitBilling? billing = null)
     {
         _appointments = appointments;
         _doctors = doctors;
@@ -100,6 +102,7 @@ public class AppointmentService
         _schedules = schedules;
         _departments = departments;
         _logger = logger;
+        _billing = billing;
     }
 
     public async Task<PagedResult<AppointmentDto>> ListAsync(
@@ -109,7 +112,9 @@ public class AppointmentService
         string? date,
         string? status,
         int page,
-        int pageSize)
+        int pageSize,
+        string? search = null,
+        bool? needsReschedule = null)
     {
         var scope = await ApplyScopeAsync(current, doctorId, patientId);
 
@@ -128,6 +133,7 @@ public class AppointmentService
                 throw ApiException.Validation("A valid date in YYYY-MM-DD format is required.");
             }
 
+            if (parsedDate.Year is < 1900 or > 9998) throw ApiException.Validation("Invalid date.");
             (fromUtc, toUtc) = _slotService.GetUtcDayRange(parsedDate);
         }
 
@@ -144,21 +150,23 @@ public class AppointmentService
         var normalizedPatientId = string.IsNullOrWhiteSpace(scope.PatientId) ? null : scope.PatientId;
         var normalizedStatus = string.IsNullOrWhiteSpace(status) ? null : status;
 
-        var total = await _appointments.CountAsync(
-            normalizedDoctorId,
-            normalizedPatientId,
-            fromUtc,
-            toUtc,
-            normalizedStatus);
-        var appointments = await _appointments.ListAsync(
-            normalizedDoctorId,
-            normalizedPatientId,
-            fromUtc,
-            toUtc,
-            normalizedStatus,
-            (page - 1) * pageSize,
-            pageSize);
-
+        long total;
+        List<Appointment> appointments;
+        if (needsReschedule.HasValue || !string.IsNullOrWhiteSpace(search))
+        {
+            search = search?.Trim();
+            var matches = string.IsNullOrWhiteSpace(search) ? new List<Patient>() :
+                await _patients.ListAsync(search, 0, int.MaxValue);
+            (appointments, total) = await _appointments.SearchAsync(normalizedDoctorId, normalizedPatientId,
+                fromUtc, toUtc, normalizedStatus, search, matches.Select(x => x.Id).ToList(),
+                needsReschedule, (page - 1) * pageSize, pageSize);
+        }
+        else
+        {
+            total = await _appointments.CountAsync(normalizedDoctorId, normalizedPatientId, fromUtc, toUtc, normalizedStatus);
+            appointments = await _appointments.ListAsync(normalizedDoctorId, normalizedPatientId, fromUtc, toUtc,
+                normalizedStatus, (page - 1) * pageSize, pageSize);
+        }
         var items = new List<AppointmentDto>();
 
         foreach (var appointment in appointments)
@@ -206,10 +214,13 @@ public class AppointmentService
 
         if (!isEmergency)
         {
-            await EnsureBookableTimingAsync(doctor, startUtc, endUtc, now);
-            await EnsureNoOverlapAsync(doctor.Id, startUtc, endUtc, null);
-            await EnsurePatientAvailabilityAsync(patient.Id, doctor.Id, startUtc, endUtc, null);
+            var available = await _slotService.GetFreeSlotsAsync(doctor, _slotService.GetClinicDate(now));
+            var slot = available.OrderBy(x => x.StartTime).FirstOrDefault()
+                ?? throw ApiException.Conflict("No walk-in slots remain with this doctor today.");
+            startUtc = slot.StartTime;
+            endUtc = slot.EndTime;
         }
+        await EnsurePatientAvailabilityAsync(patient.Id, doctor.Id, startUtc, endUtc, null);
 
         var token = await NextTokenAsync(doctor.Id, startUtc);
         var fee = ComputeFee(doctor.ConsultationFee, type);
@@ -222,6 +233,8 @@ public class AppointmentService
             Status = AppointmentStatuses.CheckedIn,
             Type = type,
             TokenNumber = token,
+            TokenKey = $"{doctor.Id}:{_slotService.GetClinicDate(startUtc):yyyyMMdd}:{token}",
+            StatusChangedBy = current.UserId,
             Reason = request.Reason?.Trim() ?? string.Empty,
             Fee = fee,
             PaymentStatus = PaymentStatuses.Pending,
@@ -238,12 +251,6 @@ public class AppointmentService
             throw ApiException.Conflict("The doctor already has an appointment at this time.");
         }
 
-        _logger?.LogInformation(
-            "Walk-in appointment {AppointmentId} created for patient {PatientId} with doctor {DoctorId} token {Token}",
-            appointment.Id,
-            appointment.PatientId,
-            appointment.DoctorId,
-            appointment.TokenNumber);
 
         return await ToDtoAsync(appointment);
     }
@@ -354,8 +361,9 @@ public class AppointmentService
             throw ApiException.Validation("Start time is required.");
         }
 
+        if (request.StartTime.Year is < 1900 or > 9998) throw ApiException.Validation("Invalid appointment date.");
         var startUtc = EnsureUtc(request.StartTime);
-        var endUtc = startUtc.AddMinutes(SlotMinutes(doctor));
+        var endUtc = _slotService.SlotEnd(doctor, startUtc);
         var now = _timeProvider.GetUtcNow().UtcDateTime;
 
         await EnsureBookableTimingAsync(doctor, startUtc, endUtc, now);
@@ -363,6 +371,14 @@ public class AppointmentService
         await EnsurePatientAvailabilityAsync(patient.Id, doctor.Id, startUtc, endUtc, null);
 
         var type = NormalizeType(request.Type);
+        if (!string.IsNullOrWhiteSpace(request.FollowUpOfId))
+        {
+            var previous = await _appointments.FindByIdAsync(request.FollowUpOfId);
+            if (previous == null || previous.PatientId != patient.Id || previous.DoctorId != doctor.Id
+                || previous.Status != AppointmentStatuses.Completed || previous.StartTime >= startUtc)
+                throw ApiException.Validation("Choose a completed earlier visit with the same doctor and patient.");
+            type = AppointmentTypes.FollowUp;
+        }
         var token = await NextTokenAsync(doctor.Id, startUtc);
         var fee = ComputeFee(doctor.ConsultationFee, type);
 
@@ -373,8 +389,11 @@ public class AppointmentService
             StartTime = startUtc,
             EndTime = endUtc,
             Status = AppointmentStatuses.Scheduled,
+            FollowUpOfId = NormalizeOptional(request.FollowUpOfId),
             Type = type,
             TokenNumber = token,
+            TokenKey = $"{doctor.Id}:{_slotService.GetClinicDate(startUtc):yyyyMMdd}:{token}",
+            StatusChangedBy = current.UserId,
             Reason = request.Reason?.Trim() ?? string.Empty,
             Fee = fee,
             PaymentStatus = PaymentStatuses.Pending
@@ -391,13 +410,6 @@ public class AppointmentService
                 "The doctor already has an appointment at this time.");
         }
 
-        _logger?.LogInformation(
-            "Appointment booked {AppointmentId} for patient {PatientId} with doctor {DoctorId} at {StartUtc} token {Token}",
-            appointment.Id,
-            appointment.PatientId,
-            appointment.DoctorId,
-            appointment.StartTime,
-            appointment.TokenNumber);
 
         return await ToDtoAsync(appointment);
     }
@@ -431,7 +443,8 @@ public class AppointmentService
         }
 
         if (appointment.Status != AppointmentStatuses.Scheduled
-            && appointment.Status != AppointmentStatuses.Rescheduled)
+            && appointment.Status != AppointmentStatuses.Rescheduled
+            && !(appointment.Status == AppointmentStatuses.CheckedIn && appointment.NeedsReschedule))
         {
             throw ApiException.Conflict("Only scheduled appointments can be rescheduled.");
         }
@@ -441,19 +454,20 @@ public class AppointmentService
             throw ApiException.Validation("Start time is required.");
         }
 
+        if (request.StartTime.Year is < 1900 or > 9998) throw ApiException.Validation("Invalid appointment date.");
         var startUtc = EnsureUtc(request.StartTime);
         var now = _timeProvider.GetUtcNow().UtcDateTime;
 
-        if (appointment.StartTime <= now)
+        if (appointment.StartTime <= now && !appointment.NeedsReschedule)
         {
             throw ApiException.Conflict("Past appointments cannot be rescheduled.");
         }
 
-        var doctor = await _doctors.FindByIdAsync(appointment.DoctorId)
-            ?? throw ApiException.NotFound("Doctor not found.");
-        var endUtc = startUtc.AddMinutes(SlotMinutes(doctor));
+        var doctor = await GetDoctorForBookingAsync(appointment.DoctorId);
+        var endUtc = _slotService.SlotEnd(doctor, startUtc);
 
-        await EnsureBookableTimingAsync(doctor, startUtc, endUtc, now);
+        if (!doctor.IsActive) throw ApiException.Conflict("This doctor is unavailable.");
+        await EnsureBookableTimingAsync(doctor, startUtc, endUtc, now, appointment.Id);
         await EnsureNoOverlapAsync(doctor.Id, startUtc, endUtc, appointment.Id);
         await EnsurePatientAvailabilityAsync(
             appointment.PatientId,
@@ -470,13 +484,13 @@ public class AppointmentService
             appointment.TokenNumber = await NextTokenAsync(doctor.Id, startUtc);
         }
 
+        appointment.TokenKey = $"{doctor.Id}:{newDate:yyyyMMdd}:{appointment.TokenNumber}";
+        appointment.StatusChangedBy = current.UserId;
         appointment.StartTime = startUtc;
         appointment.EndTime = endUtc;
         appointment.Status = AppointmentStatuses.Scheduled;
         appointment.NeedsReschedule = false;
-        appointment.Type = AppointmentTypes.FollowUp == appointment.Type
-            ? AppointmentTypes.FollowUp
-            : appointment.Type;
+        appointment.CheckedInAt = null;
 
         try
         {
@@ -547,10 +561,24 @@ public class AppointmentService
             EnsureCancellable(appointment, _timeProvider.GetUtcNow().UtcDateTime);
         }
 
+        if (appointment.Consultation != null)
+            throw ApiException.Conflict("Complete this visit by signing its consultation.");
+        if (nextStatus == AppointmentStatuses.InConsultation)
+        {
+            if (appointment.NeedsReschedule) throw ApiException.Conflict("Review this booking before starting.");
+            var (from, to) = _slotService.GetUtcDayRange(_slotService.GetClinicDate(appointment.StartTime));
+            if (await _appointments.CountAsync(appointment.DoctorId, null, from, to, AppointmentStatuses.InConsultation) > 0)
+                throw ApiException.Conflict("Finish the current consultation before starting another.");
+        }
+        appointment.StatusChangedBy = current.UserId;
         ApplyStatus(appointment, nextStatus, request.CancelledReason);
+        if (nextStatus == AppointmentStatuses.NoShow)
+            appointment.CancelledReason = NormalizeOptional(request.CancelledReason) ?? "Did not attend";
 
         await _appointments.UpdateAsync(appointment);
 
+        if (appointment.RefundPending && _billing != null) await _billing.RefundAsync(appointment);
+        if (_billing != null && nextStatus == AppointmentStatuses.Completed) await _billing.EnsureAsync(appointment);
         _logger?.LogInformation(
             "Appointment {AppointmentId} status changed to {Status}",
             appointment.Id,
@@ -570,6 +598,12 @@ public class AppointmentService
         var appointment = await _appointments.FindByIdAsync(id)
             ?? throw ApiException.NotFound("Appointment not found.");
 
+        if (appointment.Status is AppointmentStatuses.CheckedIn or AppointmentStatuses.InConsultation)
+            return await ToDtoAsync(appointment);
+        if (appointment.NeedsReschedule) throw ApiException.Conflict("Review and reschedule this visit before check-in.");
+        if (_slotService.GetClinicDate(appointment.StartTime) > _slotService.GetClinicDate(_timeProvider.GetUtcNow().UtcDateTime))
+            throw ApiException.Conflict("Check-in opens on the day of the visit.");
+        appointment.StatusChangedBy = current.UserId;
         if (appointment.Status != AppointmentStatuses.Scheduled
             && appointment.Status != AppointmentStatuses.Rescheduled)
         {
@@ -582,6 +616,7 @@ public class AppointmentService
             && nowUtc > appointment.StartTime.AddMinutes(15))
         {
             appointment.Status = AppointmentStatuses.NoShow;
+            appointment.CancelledReason = "Arrival more than 15 minutes late";
             appointment.UpdatedAt = nowUtc;
             await _appointments.UpdateAsync(appointment);
             throw ApiException.Conflict(
@@ -589,7 +624,7 @@ public class AppointmentService
         }
 
         appointment.Status = AppointmentStatuses.CheckedIn;
-        appointment.CheckedInAt = _timeProvider.GetUtcNow().UtcDateTime;
+        appointment.CheckedInAt = DateTime.UnixEpoch.AddMilliseconds(_timeProvider.GetUtcNow().ToUnixTimeMilliseconds());
         await _appointments.UpdateAsync(appointment);
 
         _logger?.LogInformation("Appointment {AppointmentId} checked in", appointment.Id);
@@ -608,6 +643,7 @@ public class AppointmentService
         var appointment = await _appointments.FindByIdAsync(id)
             ?? throw ApiException.NotFound("Appointment not found.");
 
+        await EnsureCanReadAsync(current, appointment);
         if (appointment.Status is AppointmentStatuses.Cancelled or AppointmentStatuses.NoShow)
         {
             throw ApiException.Conflict("Vitals cannot be recorded for a cancelled or no-show appointment.");
@@ -647,7 +683,9 @@ public class AppointmentService
             0,
             500);
 
-        var next = appointments
+        var active = await _appointments.ListAsync(own.Id, null, fromUtc, toUtc, AppointmentStatuses.InConsultation, 0, 1);
+        if (active?.FirstOrDefault() is { } existing) return await ToDtoAsync(existing);
+        var next = appointments.Where(x => !x.NeedsReschedule)
             .OrderBy(appointment => appointment.TokenNumber)
             .ThenBy(appointment => appointment.StartTime)
             .FirstOrDefault();
@@ -657,6 +695,7 @@ public class AppointmentService
             throw ApiException.NotFound("No checked-in patients are waiting.");
         }
 
+        next.StatusChangedBy = current.UserId;
         next.Status = AppointmentStatuses.InConsultation;
         next.ConsultationStartedAt = _timeProvider.GetUtcNow().UtcDateTime;
         await _appointments.UpdateAsync(next);
@@ -693,16 +732,9 @@ public class AppointmentService
             throw ApiException.Validation("Payment mode must be Cash, UPI, Card, or Insurance.");
         }
 
-        appointment.PaymentMode = mode;
-        appointment.PaymentStatus = PaymentStatuses.Paid;
-        await _appointments.UpdateAsync(appointment);
-
-        _logger?.LogInformation(
-            "Payment collected for appointment {AppointmentId} mode {PaymentMode}",
-            appointment.Id,
-            mode);
-
-        return await ToDtoAsync(appointment);
+        if (_billing == null) throw new InvalidOperationException("Visit billing is unavailable.");
+        await _billing.PrepayAsync(appointment, mode);
+        return await GetByIdAsync(current, id);
     }
 
     public async Task CancelAsync(CurrentUser current, string id, string? reason)
@@ -739,28 +771,28 @@ public class AppointmentService
 
         EnsureCancellable(appointment, _timeProvider.GetUtcNow().UtcDateTime);
 
+        appointment.StatusChangedBy = current.UserId;
         appointment.Status = AppointmentStatuses.Cancelled;
-        appointment.CancelledReason = NormalizeOptional(reason);
+        if (reason?.Length > 500) throw ApiException.Validation("Use at most 500 characters for the reason.");
+        appointment.CancelledReason = NormalizeOptional(reason) ?? "Cancelled by " + current.Role;
         appointment.UpdatedAt = DateTime.UtcNow;
 
         if (appointment.PaymentStatus == PaymentStatuses.Paid)
         {
             appointment.PaymentStatus = PaymentStatuses.Refunded;
+            appointment.RefundPending = true;
         }
 
         await _appointments.UpdateAsync(appointment);
-
-        _logger?.LogInformation(
-            "Appointment cancelled {AppointmentId} reason {Reason}",
-            appointment.Id,
-            appointment.CancelledReason ?? "none");
+        if (appointment.RefundPending && _billing != null) await _billing.RefundAsync(appointment);
     }
 
     private async Task EnsureBookableTimingAsync(
         Doctor doctor,
         DateTime startUtc,
         DateTime endUtc,
-        DateTime now)
+        DateTime now,
+        string? exclude = null)
     {
         if (startUtc <= now || startUtc < now.AddMinutes(30))
         {
@@ -809,11 +841,11 @@ public class AppointmentService
 
         if (_schedules is not null)
         {
-            await EnsureSessionCapacityAsync(doctor, startUtc, endUtc);
+            await EnsureSessionCapacityAsync(doctor, startUtc, endUtc, exclude);
         }
     }
 
-    private async Task EnsureSessionCapacityAsync(Doctor doctor, DateTime startUtc, DateTime endUtc)
+    private async Task EnsureSessionCapacityAsync(Doctor doctor, DateTime startUtc, DateTime endUtc, string? exclude)
     {
         var date = _slotService.GetClinicDate(startUtc);
         var schedule = await _schedules!.FindAsync(doctor.Id, (int)date.DayOfWeek);
@@ -841,7 +873,7 @@ public class AppointmentService
 
             if (startUtc < sessionEndUtc && endUtc > sessionStartUtc)
             {
-                var count = active.Count(appointment =>
+                var count = active.Count(appointment => appointment.Id != exclude &&
                     appointment.StartTime < sessionEndUtc
                     && appointment.EndTime > sessionStartUtc
                     && appointment.Status != AppointmentStatuses.Cancelled
@@ -900,10 +932,12 @@ public class AppointmentService
     {
         foreach (var appointment in appointments)
         {
-            if (appointment.Status == AppointmentStatuses.Scheduled
+            if (appointment.Status == AppointmentStatuses.Scheduled && !appointment.NeedsReschedule
                 && nowUtc > appointment.StartTime.AddMinutes(15))
             {
                 appointment.Status = AppointmentStatuses.NoShow;
+                appointment.CancelledReason = "No arrival within 15 minutes";
+                appointment.StatusChangedBy = "system";
                 appointment.UpdatedAt = nowUtc;
                 await _appointments.UpdateAsync(appointment);
                 _logger?.LogInformation(
@@ -929,11 +963,12 @@ public class AppointmentService
 
         if (nextStatus == AppointmentStatuses.Cancelled)
         {
-            appointment.CancelledReason = NormalizeOptional(cancelledReason);
+            appointment.CancelledReason = NormalizeOptional(cancelledReason) ?? "Cancelled by staff";
 
             if (appointment.PaymentStatus == PaymentStatuses.Paid)
             {
                 appointment.PaymentStatus = PaymentStatuses.Refunded;
+                appointment.RefundPending = true;
             }
         }
 
@@ -1060,8 +1095,12 @@ public class AppointmentService
             throw ApiException.Validation("A valid doctorId is required.");
         }
 
-        return await _doctors.FindByIdAsync(doctorId)
+        var doctor = await _doctors.FindByIdAsync(doctorId)
             ?? throw ApiException.Validation("Doctor not found.");
+        if (_departments != null && !string.IsNullOrEmpty(doctor.DepartmentId) &&
+            await _departments.FindByIdAsync(doctor.DepartmentId) is { IsActive: false })
+            throw ApiException.Conflict("The department is not accepting bookings.");
+        return doctor;
     }
 
     private async Task EnsureNoOverlapAsync(
@@ -1115,6 +1154,7 @@ public class AppointmentService
         return new AppointmentDto
         {
             Id = appointment.Id,
+            FollowUpOfId = appointment.FollowUpOfId,
             PatientId = appointment.PatientId,
             PatientName = patient?.FullName ?? string.Empty,
             PatientUhid = patient?.UHID ?? string.Empty,
@@ -1126,6 +1166,7 @@ public class AppointmentService
             Status = appointment.Status,
             Type = appointment.Type,
             TokenNumber = appointment.TokenNumber,
+            HasSignedSummary = appointment.Consultation?.SignedAt != null,
             Reason = appointment.Reason,
             CancelledReason = appointment.CancelledReason,
             Fee = appointment.Fee,

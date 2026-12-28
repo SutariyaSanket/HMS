@@ -31,3 +31,14 @@ public class CreatePatientRequest
 
     public EmergencyContactDto? EmergencyContact { get; set; }
 }
+
+public sealed class ContactRequest
+{
+    [Required, Phone, StringLength(20)]
+    public string Phone { get; set; } = "";
+
+    [StringLength(300)]
+    public string? Address { get; set; }
+
+    public EmergencyContactDto? EmergencyContact { get; set; }
+}

@@ -58,6 +58,10 @@
             <label for="bloodGroup">Blood group (optional)</label>
             <input id="bloodGroup" name="bloodGroup" type="text" placeholder="e.g. O+" />
 
+            <label for="registrationCode">Registration code (optional — only if issued by reception)</label>
+            <input id="registrationCode" name="registrationCode" type="text" maxlength="64" autocomplete="off" placeholder="Verified walk-in linking code" />
+            <p class="muted">Use only a private code issued after in-person identity verification. Your date of birth and phone must match the hospital record. Leave blank to create a new profile.</p>
+
             <p id="form-error" class="form-error" role="alert" hidden></p>
 
             <button type="submit" class="button auth-submit">Create account</button>

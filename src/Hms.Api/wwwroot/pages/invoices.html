@@ -19,6 +19,31 @@
             <a id="new-invoice-link" class="button" href="/pages/invoice-form.html" hidden>New invoice</a>
         </div>
 
+        <div class="toolbar filter-toolbar">
+            <div>
+                <label for="invoice-status-filter">Status</label>
+                <select id="invoice-status-filter">
+                    <option value="">All statuses</option>
+                    <option value="Unpaid">Unpaid</option>
+                    <option value="Paid">Paid</option>
+                    <option value="Cancelled">Cancelled</option>
+                </select>
+            </div>
+            <div>
+                <label for="invoice-date-filter">Bill date</label>
+                <input id="invoice-date-filter" type="date" />
+            </div>
+            <div>
+                <label for="payment-date-filter">Payment date</label>
+                <input id="payment-date-filter" type="date" />
+            </div>
+            <div>
+                <label for="invoice-appointment-filter">Appointment ID</label>
+                <input id="invoice-appointment-filter" type="text" placeholder="Optional appointment reference" autocomplete="off" />
+            </div>
+            <button id="invoice-filter-clear" type="button" class="button secondary">Clear filters</button>
+        </div>
+
         <p id="invoices-message" class="state" role="status" hidden></p>
 
         <div class="table-container">

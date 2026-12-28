@@ -4,7 +4,24 @@ const receptionState = {
     timeZone: 'Asia/Kolkata',
     doctors: [],
     duplicateTimer: 0,
-    searching: false
+    searching: false,
+    appointments: [],
+    invoicesByAppointment: new Map(),
+    bucket: 'expected',
+    search: '',
+    searchTimer: 0,
+    loadToken: 0,
+    payingInvoice: null,
+    slipAppointment: null,
+    lastAutoSearch: ''
+};
+
+const RECEPTION_BUCKETS = {
+    expected: ['Scheduled', 'Rescheduled'],
+    waiting: ['CheckedIn'],
+    active: ['InConsultation'],
+    completed: ['Completed'],
+    other: ['Cancelled', 'NoShow']
 };
 
 function todayClinicIso() {
@@ -19,6 +36,50 @@ function setSelectedPatient(patient) {
         : 'No patient selected.';
     setMessage('book-error', '', '');
     setMessage('walkin-error', '', '');
+
+    const actions = document.getElementById('selected-patient-actions');
+    const issue = document.getElementById('issue-registration-code');
+    const canLink = Boolean(patient) && !patient.userId;
+    if (actions) actions.hidden = !canLink;
+    if (issue) {
+        issue.hidden = !canLink;
+        issue.disabled = false;
+    }
+    hideIssuedRegistrationCode();
+}
+
+async function issueRegistrationCodeForSelected() {
+    const patient = receptionState.patient;
+    if (!patient || patient.userId) {
+        return;
+    }
+
+    const button = document.getElementById('issue-registration-code');
+    setBusy(button, true, 'Checking identity...');
+    showFormError('registration-code-error', '');
+
+    try {
+        const result = await requestRegistrationCode(patient);
+        if (result) {
+            showIssuedRegistrationCode(result);
+            showToast('Registration code issued. Share it privately with the patient.');
+        }
+    } catch (error) {
+        if (error.status === 409) {
+            setSelectedPatient({ ...patient, userId: patient.userId || 'linked' });
+            setMessage(
+                'patient-search-message',
+                'This patient already has a linked account. Registration codes are only for unlinked walk-in profiles.',
+                'error');
+        } else {
+            showFormError('registration-code-error', error.message);
+        }
+    } finally {
+        if (button) {
+            setBusy(button, false);
+            button.hidden = Boolean(receptionState.patient?.userId);
+        }
+    }
 }
 
 function renderPatientResults(items) {
@@ -91,14 +152,17 @@ async function checkDuplicatePhone(phone) {
     }
 
     try {
-        const existing = await api.get(`/patients/lookup?phone=${encodeURIComponent(phone.trim())}`);
+        const result = await api.get(`/patients?search=${encodeURIComponent(phone.trim())}`);
+        if (document.getElementById('reg-phone').value.trim() !== phone.trim()) return;
+        const digits = value => value.replace(/\D/g, '').slice(-10);
+        const existing = result.items.find(item => digits(item.phone || '') === digits(phone));
         if (existing) {
             warning.textContent =
                 `Phone already registered to ${existing.fullName} (UHID ${existing.uhid || '—'}). Select that patient instead.`;
             warning.hidden = false;
         }
     } catch {
-        // 404 means no duplicate.
+        // Registration still validates uniqueness on the server.
     }
 }
 
@@ -174,9 +238,9 @@ async function loadDepartments() {
     placeholder.textContent = 'Choose department';
     select.replaceChildren(placeholder);
 
-    const result = await api.get('/departments?page=1&pageSize=50');
+    const result = await api.getAll('/departments');
     (result.items || []).forEach((department) => {
-        if (department.type === 'OPD') {
+        if (department.type === 'OPD' && department.isActive !== false) {
             const option = document.createElement('option');
             option.value = department.id;
             option.textContent = `${department.name} (${department.code})`;
@@ -186,8 +250,8 @@ async function loadDepartments() {
 }
 
 async function loadDoctors() {
-    const result = await api.get('/doctors?page=1&pageSize=50');
-    receptionState.doctors = result.items || [];
+    const result = await api.getAll('/doctors');
+    receptionState.doctors = result.items.filter(doctor => doctor.isActive !== false);
 
     const walkin = document.getElementById('walkin-doctor');
     const placeholder = document.createElement('option');
@@ -219,8 +283,8 @@ async function loadBookDoctors() {
     }
 
     select.disabled = false;
-    const result = await api.get(
-        `/doctors?page=1&pageSize=50&departmentId=${encodeURIComponent(departmentId)}`);
+    const result = await api.getAll(
+        `/doctors?departmentId=${encodeURIComponent(departmentId)}`);
 
     (result.items || []).forEach((doctor) => {
         const option = document.createElement('option');
@@ -325,7 +389,7 @@ async function bookAppointment(event) {
             reason,
             type: 'WalkIn'
         });
-        showToast(`Appointment booked. Token ${appointment.tokenNumber}.`);
+        showToast(`Appointment booked. Token ${appointment.tokenNumber}, reference ${appointment.id}.`);
         await loadTodayAppointments();
         await loadSlots();
     } catch (error) {
@@ -336,6 +400,7 @@ async function bookAppointment(event) {
 }
 
 function renderTokenSlip(appointment) {
+    receptionState.slipAppointment = appointment;
     document.getElementById('slip-token').textContent = String(appointment.tokenNumber || '—');
     document.getElementById('slip-patient').textContent =
         `${appointment.patientName || ''} (${appointment.patientUhid || ''})`;
@@ -347,6 +412,16 @@ function renderTokenSlip(appointment) {
     document.getElementById('slip-type').textContent = appointment.type || '—';
     document.getElementById('token-slip').hidden = false;
     document.getElementById('token-slip').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+async function printSlip(appointment) {
+    try {
+        await printProtectedText(
+            `/appointments/${encodeURIComponent(appointment.id)}/slip`,
+            'Booking slip');
+    } catch (error) {
+        showToast(error.message, 'error');
+    }
 }
 
 async function createWalkIn(event) {
@@ -378,6 +453,8 @@ async function createWalkIn(event) {
         showToast(`Walk-in token ${appointment.tokenNumber} issued.`);
         renderTokenSlip(appointment);
         event.target.reset();
+        receptionState.bucket = 'waiting';
+        syncBucketTabs();
         await loadTodayAppointments();
     } catch (error) {
         showFormError('walkin-error', error.message);
@@ -393,22 +470,140 @@ function badge(text, cls) {
     return span;
 }
 
+function bucketForStatus(status) {
+    return Object.keys(RECEPTION_BUCKETS).find(
+        (bucket) => RECEPTION_BUCKETS[bucket].includes(status)) || 'other';
+}
+
+function syncBucketTabs() {
+    const items = receptionState.appointments;
+    Object.keys(RECEPTION_BUCKETS).forEach((bucket) => {
+        const count = items.filter((item) => bucketForStatus(item.status) === bucket).length;
+        const countEl = document.getElementById(`bucket-${bucket}-count`);
+        if (countEl) countEl.textContent = String(count);
+    });
+
+    document.querySelectorAll('#appointment-buckets .bucket-tab').forEach((tab) => {
+        const selected = tab.dataset.bucket === receptionState.bucket;
+        tab.setAttribute('aria-selected', selected ? 'true' : 'false');
+        tab.classList.toggle('active', selected);
+    });
+}
+
+async function loadInvoicesForAppointments(items) {
+    const map = new Map();
+    const completed = items.filter((item) => item.status === 'Completed');
+    await Promise.allSettled(completed.map(async (appointment) => {
+        try {
+            const result = await api.get(
+                `/invoices?appointmentId=${encodeURIComponent(appointment.id)}&page=1&pageSize=10`);
+            const invoice = (result.items || []).find(
+                (candidate) => candidate.appointmentId === appointment.id);
+            if (invoice) map.set(appointment.id, invoice);
+        } catch {
+            map.set(appointment.id, null);
+        }
+    }));
+    return map;
+}
+
+function invoiceActionCell(appointment, actionCell) {
+    const invoice = receptionState.invoicesByAppointment.get(appointment.id);
+
+    if (invoice === null) {
+        actionCell.append('Billing unavailable. Refresh to retry.');
+        return;
+    }
+    if (!invoice) {
+        const create = document.createElement('a');
+        create.className = 'button secondary';
+        create.href = `/pages/invoice-form.html?appointmentId=${encodeURIComponent(appointment.id)}`;
+        create.textContent = 'Create invoice';
+        actionCell.append(create);
+        return;
+    }
+
+    if (invoice.status === 'Unpaid') {
+        const pay = document.createElement('button');
+        pay.type = 'button';
+        pay.className = 'button';
+        pay.textContent = 'Collect payment';
+        pay.addEventListener('click', () => openPayPanel(invoice));
+        actionCell.append(pay);
+    } else if (invoice.status === 'Paid') {
+        const receipt = document.createElement('button');
+        receipt.type = 'button';
+        receipt.className = 'button secondary';
+        receipt.textContent = 'Print receipt';
+        receipt.addEventListener('click', () => printReceipt(invoice, receipt));
+        actionCell.append(receipt);
+
+        const download = document.createElement('button');
+        download.type = 'button';
+        download.className = 'link-button';
+        download.textContent = 'Download receipt';
+        download.addEventListener('click', () => downloadReceipt(invoice, download));
+        actionCell.append(download);
+    }
+
+    const view = document.createElement('a');
+    view.className = 'link-button';
+    view.href = `/pages/invoice-print.html?id=${encodeURIComponent(invoice.id)}`;
+    view.textContent = 'View bill';
+    actionCell.append(view);
+}
+
+async function printReceipt(invoice, button) {
+    setBusy(button, true, 'Preparing...');
+    try {
+        await printProtectedText(
+            `/invoices/${encodeURIComponent(invoice.id)}/receipt`,
+            'Payment receipt');
+    } catch (error) {
+        showToast(error.message, 'error');
+    } finally {
+        setBusy(button, false);
+    }
+}
+
+async function downloadReceipt(invoice, button) {
+    setBusy(button, true, 'Preparing...');
+    try {
+        const text = await api.text(`/invoices/${encodeURIComponent(invoice.id)}/receipt`);
+        downloadTextFile(`receipt-${invoice.id}.txt`, text);
+    } catch (error) {
+        showToast(error.message, 'error');
+    } finally {
+        setBusy(button, false);
+    }
+}
+
 function renderTodayAppointments(items) {
     const table = document.getElementById('today-table');
     const body = document.getElementById('today-rows');
     const empty = document.getElementById('today-empty');
     body.replaceChildren();
 
-    if (items.length === 0) {
+    const visible = items.filter(
+        (appointment) => bucketForStatus(appointment.status) === receptionState.bucket);
+
+    if (visible.length === 0) {
         table.hidden = true;
         empty.hidden = false;
+        empty.textContent = items.length === 0
+            ? (receptionState.search
+                ? 'No appointments match this search.'
+                : 'No appointments for today yet.')
+            : 'No appointments in this bucket.';
         return;
     }
 
     empty.hidden = true;
     table.hidden = false;
 
-    items.forEach((appointment) => {
+    const today = todayClinicIso();
+
+    visible.forEach((appointment) => {
         const row = document.createElement('tr');
 
         const tokenCell = document.createElement('td');
@@ -418,10 +613,22 @@ function renderTodayAppointments(items) {
         tokenCell.append(token);
 
         const timeCell = document.createElement('td');
-        timeCell.textContent = formatTimeInZone(appointment.startTime, receptionState.timeZone);
+        const appointmentDate = dateValueInZone(appointment.startTime, receptionState.timeZone);
+        const timeText = formatTimeInZone(appointment.startTime, receptionState.timeZone);
+        timeCell.textContent = appointmentDate === today
+            ? timeText
+            : `${formatDateInZone(appointment.startTime, receptionState.timeZone)} · ${timeText}`;
 
         const patientCell = document.createElement('td');
-        patientCell.textContent = `${appointment.patientName || '—'} · ${appointment.patientPhone || ''}`;
+        const name = document.createElement('strong');
+        name.textContent = appointment.patientName || '—';
+        const meta = document.createElement('span');
+        meta.className = 'muted';
+        meta.textContent = ` · ${appointment.patientUhid || '—'} · ${appointment.patientPhone || '—'}`;
+        patientCell.append(name, meta);
+        if (appointment.needsReschedule) {
+            patientCell.append(document.createElement('br'), badge('Needs reschedule', 'status-rescheduled'));
+        }
 
         const doctorCell = document.createElement('td');
         doctorCell.textContent = appointment.doctorName || '—';
@@ -430,85 +637,53 @@ function renderTodayAppointments(items) {
         statusCell.append(badge(appointment.status, `status-${(appointment.status || '').toLowerCase()}`));
 
         const paymentCell = document.createElement('td');
-        paymentCell.textContent = `${appointment.paymentStatus || 'Pending'} · ${formatAmount(appointment.fee)}`;
+        const invoice = receptionState.invoicesByAppointment.get(appointment.id);
+        if (invoice) {
+            paymentCell.textContent = `${invoice.status}${invoice.paymentMethod ? ` · ${invoice.paymentMethod}` : ''} · ${formatAmount(invoice.totalAmount)}`;
+        } else {
+            paymentCell.textContent = `${appointment.paymentStatus || 'Pending'} · ${formatAmount(appointment.fee)}`;
+        }
 
         const actionCell = document.createElement('td');
         actionCell.className = 'actions';
 
+        const slip = document.createElement('button');
+        slip.type = 'button';
+        slip.className = 'link-button';
+        slip.textContent = 'Print slip';
+        slip.addEventListener('click', () => printSlip(appointment));
+        actionCell.append(slip);
+
         if (['Scheduled', 'Rescheduled'].includes(appointment.status)) {
-            const checkin = document.createElement('button');
-            checkin.type = 'button';
-            checkin.className = 'button secondary';
-            checkin.textContent = 'Check in';
-            checkin.addEventListener('click', async () => {
-                try {
-                    await api.post(`/appointments/${encodeURIComponent(appointment.id)}/checkin`);
-                    showToast('Patient checked in.');
-                    await loadTodayAppointments();
-                } catch (error) {
-                    setMessage('today-message', error.message, 'error');
-                }
-            });
-            actionCell.append(checkin);
+            if (appointment.needsReschedule) {
+                const review = document.createElement('a');
+                review.className = 'button secondary';
+                review.href = `/pages/appointments.html?needsReschedule=true`;
+                review.textContent = 'Review & reschedule';
+                actionCell.append(review);
+            } else if (appointmentDate === today) {
+                const checkin = document.createElement('button');
+                checkin.type = 'button';
+                checkin.className = 'button secondary';
+                checkin.textContent = 'Check in';
+                checkin.addEventListener('click', () => checkInAppointment(appointment, checkin));
+                actionCell.append(checkin);
+            }
 
             const cancel = document.createElement('button');
             cancel.type = 'button';
             cancel.className = 'link-button danger';
             cancel.textContent = 'Cancel';
-            cancel.addEventListener('click', async () => {
-                const ok = await confirmDialog(
-                    `Cancel appointment for ${appointment.patientName}?`,
-                    { danger: true, confirmLabel: 'Cancel appointment', cancelLabel: 'Keep' });
-                if (!ok) return;
-                try {
-                    await api.delete(`/appointments/${encodeURIComponent(appointment.id)}?reason=Reception%20cancelled`);
-                    showToast('Appointment cancelled.');
-                    await loadTodayAppointments();
-                } catch (error) {
-                    setMessage('today-message', error.message, 'error');
-                }
-            });
+            cancel.addEventListener('click', () => cancelAppointment(appointment));
             actionCell.append(cancel);
         }
 
-        if (appointment.paymentStatus === 'Pending'
-            && !['Cancelled', 'NoShow'].includes(appointment.status)) {
-            const mode = document.createElement('select');
-            mode.setAttribute('aria-label', `Payment mode for ${appointment.patientName}`);
-            ['Cash', 'UPI', 'Card', 'Insurance'].forEach((value) => {
-                const option = document.createElement('option');
-                option.value = value;
-                option.textContent = value;
-                mode.append(option);
-            });
-            const pay = document.createElement('button');
-            pay.type = 'button';
-            pay.className = 'button secondary';
-            pay.textContent = 'Collect';
-            pay.addEventListener('click', async () => {
-                try {
-                    await api.patch(
-                        `/appointments/${encodeURIComponent(appointment.id)}/payment`,
-                        { paymentMode: mode.value });
-                    showToast('Payment recorded.');
-                    await loadTodayAppointments();
-                } catch (error) {
-                    setMessage('today-message', error.message, 'error');
-                }
-            });
-            actionCell.append(mode, pay);
+        if (appointment.status === 'Completed') {
+            invoiceActionCell(appointment, actionCell);
         }
 
-        const slip = document.createElement('button');
-        slip.type = 'button';
-        slip.className = 'link-button';
-        slip.textContent = 'Token slip';
-        slip.addEventListener('click', () => renderTokenSlip(appointment));
-        actionCell.append(slip);
-
-        if (appointment.needsReschedule) {
-            patientCell.append(document.createElement('br'));
-            patientCell.append(badge('Needs reschedule', 'status-rescheduled'));
+        if (actionCell.children.length === 0) {
+            actionCell.textContent = '—';
         }
 
         row.append(tokenCell, timeCell, patientCell, doctorCell, statusCell, paymentCell, actionCell);
@@ -516,20 +691,118 @@ function renderTodayAppointments(items) {
     });
 }
 
+async function checkInAppointment(appointment, button) {
+    setBusy(button, true, 'Checking in...');
+    try {
+        await api.post(`/appointments/${encodeURIComponent(appointment.id)}/checkin`);
+        showToast(`${appointment.patientName} checked in.`);
+        receptionState.bucket = 'waiting';
+        syncBucketTabs();
+        await loadTodayAppointments();
+    } catch (error) {
+        setMessage('today-message', error.message, 'error');
+        await loadTodayAppointments();
+    } finally {
+        setBusy(button, false);
+    }
+}
+
+async function cancelAppointment(appointment) {
+    const ok = await confirmDialog(
+        `Cancel appointment for ${appointment.patientName}?`,
+        { danger: true, confirmLabel: 'Cancel appointment', cancelLabel: 'Keep' });
+    if (!ok) return;
+    try {
+        await api.delete(`/appointments/${encodeURIComponent(appointment.id)}?reason=Reception%20cancelled`);
+        showToast('Appointment cancelled.');
+        await loadTodayAppointments();
+    } catch (error) {
+        setMessage('today-message', error.message, 'error');
+    }
+}
+
+function openPayPanel(invoice) {
+    receptionState.payingInvoice = invoice;
+    document.getElementById('reception-pay-summary').textContent =
+        `${invoice.patientName || 'Patient'} · ${formatAmount(invoice.totalAmount)} · ` +
+        `Bill ${String(invoice.id).slice(-8).toUpperCase()}`;
+    document.getElementById('reception-payment-method').value = 'Cash';
+    showFormError('reception-pay-error', '');
+    document.getElementById('reception-pay-panel').hidden = false;
+    document.getElementById('reception-pay-panel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function closePayPanel() {
+    receptionState.payingInvoice = null;
+    document.getElementById('reception-pay-panel').hidden = true;
+    showFormError('reception-pay-error', '');
+}
+
+async function confirmReceptionPayment() {
+    const invoice = receptionState.payingInvoice;
+    if (!invoice) return;
+
+    const button = document.getElementById('reception-confirm-pay');
+    const paymentMethod = document.getElementById('reception-payment-method').value;
+    showFormError('reception-pay-error', '');
+    setBusy(button, true, 'Saving...');
+
+    try {
+        await api.patch(`/invoices/${encodeURIComponent(invoice.id)}/pay`, { paymentMethod });
+        closePayPanel();
+        showToast(`Payment collected by ${paymentMethod}.`);
+        await loadTodayAppointments();
+    } catch (error) {
+        showFormError('reception-pay-error', error.message);
+        if (error.status === 409) {
+            await loadTodayAppointments();
+            closePayPanel();
+        }
+    } finally {
+        setBusy(button, false);
+    }
+}
+
 async function loadTodayAppointments() {
     const table = document.getElementById('today-table');
     const empty = document.getElementById('today-empty');
+    const token = ++receptionState.loadToken;
     table.hidden = true;
     empty.hidden = true;
     setMessage('today-message', 'Loading appointments...', 'loading');
 
     try {
-        const date = todayClinicIso();
-        const result = await api.get(
-            `/appointments?date=${encodeURIComponent(date)}&page=1&pageSize=50`);
+        const query = new URLSearchParams();
+        if (receptionState.search) {
+            query.set('search', receptionState.search);
+        } else {
+            query.set('date', todayClinicIso());
+        }
+        const result = await api.getAll(`/appointments?${query.toString()}`);
+        if (token !== receptionState.loadToken) return;
+
+        const items = result.items || [];
+        const invoices = await loadInvoicesForAppointments(items);
+        if (token !== receptionState.loadToken) return;
+
+        receptionState.appointments = items;
+        receptionState.invoicesByAppointment = invoices;
+
+        if (receptionState.search
+            && receptionState.lastAutoSearch !== receptionState.search) {
+            const currentHasItems = items.some(
+                (item) => bucketForStatus(item.status) === receptionState.bucket);
+            if (!currentHasItems && items.length > 0) {
+                receptionState.bucket = bucketForStatus(items[0].status);
+            }
+            receptionState.lastAutoSearch = receptionState.search;
+        }
+
+        syncBucketTabs();
+        renderTodayAppointments(items);
         setMessage('today-message', '', '');
-        renderTodayAppointments(result.items || []);
     } catch (error) {
+        if (token !== receptionState.loadToken) return;
         setMessage('today-message', error.message, 'error');
     }
 }
@@ -542,7 +815,7 @@ function showFormError(id, message) {
 }
 
 async function initReceptionPage() {
-    if (!requireAuth()) {
+    if (!(await requireAuth())) {
         return;
     }
 
@@ -569,13 +842,29 @@ async function initReceptionPage() {
             () => searchPatients(event.target.value.trim()), 250);
     });
 
+    document.getElementById('appointment-search').addEventListener('input', (event) => {
+        window.clearTimeout(receptionState.searchTimer);
+        receptionState.searchTimer = window.setTimeout(() => {
+            receptionState.search = event.target.value.trim();
+            loadTodayAppointments();
+        }, 300);
+    });
+
+    document.getElementById('appointment-buckets').addEventListener('click', (event) => {
+        const tab = event.target.closest('[data-bucket]');
+        if (!tab) return;
+        receptionState.bucket = tab.dataset.bucket;
+        syncBucketTabs();
+        renderTodayAppointments(receptionState.appointments);
+    });
+
     document.getElementById('reg-phone').addEventListener('input', (event) => {
         window.clearTimeout(receptionState.duplicateTimer);
         const value = event.target.value;
         receptionState.duplicateTimer = window.setTimeout(() => checkDuplicatePhone(value), 350);
     });
 
-    document.getElementById('register-form').addEventListener('submit', registerPatient);
+    document.getElementById('walkin-registration').addEventListener('submit', registerPatient);
     document.getElementById('book-department').addEventListener('change', loadBookDoctors);
     document.getElementById('book-doctor').addEventListener('change', loadSlots);
     dateInput.addEventListener('change', loadSlots);
@@ -583,11 +872,26 @@ async function initReceptionPage() {
     document.getElementById('walkin-form').addEventListener('submit', createWalkIn);
     document.getElementById('refresh-desk').addEventListener('click', loadTodayAppointments);
     document.getElementById('load-today').addEventListener('click', loadTodayAppointments);
-    document.getElementById('print-slip').addEventListener('click', () => window.print());
+    document.getElementById('print-slip').addEventListener('click', () => {
+        if (receptionState.slipAppointment) {
+            printSlip(receptionState.slipAppointment);
+        } else {
+            window.print();
+        }
+    });
     document.getElementById('close-slip').addEventListener('click', () => {
         document.getElementById('token-slip').hidden = true;
     });
+    document.getElementById('reception-confirm-pay').addEventListener('click', confirmReceptionPayment);
+    document.getElementById('reception-cancel-pay').addEventListener('click', closePayPanel);
+    document.getElementById('issue-registration-code').addEventListener(
+        'click', issueRegistrationCodeForSelected);
+    document.getElementById('registration-code-copy').addEventListener(
+        'click', copyIssuedRegistrationCode);
+    document.getElementById('registration-code-hide').addEventListener(
+        'click', hideIssuedRegistrationCode);
 
+    syncBucketTabs();
     await Promise.all([searchPatients(''), loadDepartments(), loadDoctors(), loadTodayAppointments()]);
 }
 

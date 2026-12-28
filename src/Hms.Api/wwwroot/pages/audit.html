@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Audit log · Sanjeevani Hospital</title>
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    <div id="app-nav"></div>
+    <main id="main-content" class="page">
+        <div class="page-header">
+            <div class="page-title">
+                <h1>Audit log</h1>
+                <p class="page-subtitle muted">Important write actions, actor IDs, references, outcomes and UTC timestamps.</p>
+            </div>
+            <button id="refresh-audit" type="button" class="button secondary">Refresh</button>
+        </div>
+
+        <p id="audit-message" class="state" role="status" hidden></p>
+
+        <div class="table-container">
+            <table id="audit-table" class="data-table" hidden>
+                <thead>
+                    <tr>
+                        <th>When</th>
+                        <th>Actor ID</th>
+                        <th>Action</th>
+                        <th>Reference</th>
+                        <th>Outcome</th>
+                    </tr>
+                </thead>
+                <tbody id="audit-rows"></tbody>
+            </table>
+        </div>
+
+        <div id="audit-pager" class="pager" hidden>
+            <button id="audit-prev" type="button" class="button secondary">Previous</button>
+            <span id="audit-summary"></span>
+            <button id="audit-next" type="button" class="button secondary">Next</button>
+        </div>
+    </main>
+    <script src="/js/api.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/nav.js"></script>
+    <script src="/js/audit.js"></script>
+</body>
+</html>

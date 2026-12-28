@@ -113,7 +113,23 @@ async function loadNurseQueue() {
     setMessage('nurse-message', 'Loading patients...', 'loading');
 
     try {
-        const items = await api.get('/appointments/queue');
+        const today = dateValueInZone(new Date(), nurseState.timeZone);
+        const [queue, todays] = await Promise.all([
+            api.get('/appointments/queue'),
+            api.getAll(`/appointments?date=${encodeURIComponent(today)}`)
+        ]);
+
+        const byId = new Map();
+        (todays.items || []).forEach((item) => {
+            if (!['Cancelled', 'NoShow'].includes(item.status)) {
+                byId.set(item.id, item);
+            }
+        });
+        (queue || []).forEach((item) => byId.set(item.id, item));
+
+        const items = [...byId.values()].sort((a, b) =>
+            new Date(a.startTime) - new Date(b.startTime) || (a.tokenNumber || 0) - (b.tokenNumber || 0));
+
         nurseState.items = items;
         if (nurseState.selected) {
             nurseState.selected = items.find((item) => item.id === nurseState.selected.id) || null;
@@ -174,7 +190,7 @@ async function saveVitals(event) {
 }
 
 async function initNursePage() {
-    if (!requireAuth()) {
+    if (!(await requireAuth())) {
         return;
     }
 

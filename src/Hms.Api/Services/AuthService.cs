@@ -9,19 +9,29 @@ public class AuthService
     private readonly UserService _userService;
     private readonly IPatientRepository _patientRepository;
     private readonly IJwtTokenService _tokenService;
+    private readonly PatientLinkService? _links;
 
     public AuthService(
         UserService userService,
         IPatientRepository patientRepository,
-        IJwtTokenService tokenService)
+        IJwtTokenService tokenService, PatientLinkService? links = null)
     {
         _userService = userService;
         _patientRepository = patientRepository;
         _tokenService = tokenService;
+        _links = links;
     }
 
     public async Task<AuthResponse> RegisterAsync(RegisterRequest request)
     {
+        var birthDate = PatientService.NormalizeDateOfBirth(request.DateOfBirth);
+        if (!string.IsNullOrWhiteSpace(request.RegistrationCode))
+        {
+            if (_links == null) throw ApiException.Conflict("Registration verification unavailable.");
+            return BuildResponse(await _links.RedeemAsync(request, birthDate));
+        }
+        if (await _patientRepository.PossibleDuplicateAsync(request.Phone.Trim(), birthDate))
+            throw ApiException.Conflict("Sign in or verify your identity with reception before registering.");
         var user = await _userService.CreateAsync(
             request.Email,
             request.Password,
@@ -33,7 +43,7 @@ public class AuthService
             UserId = user.Id,
             UHID = PatientService.GenerateUhid(),
             FullName = request.FullName.Trim(),
-            DateOfBirth = DateTime.SpecifyKind(request.DateOfBirth.Date, DateTimeKind.Utc),
+            DateOfBirth = birthDate,
             Gender = request.Gender,
             Phone = request.Phone.Trim(),
             Address = request.Address?.Trim() ?? string.Empty,

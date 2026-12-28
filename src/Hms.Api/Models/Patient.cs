@@ -4,6 +4,9 @@ namespace Hms.Api.Models;
 
 public class Patient : BaseDocument
 {
+    [BsonIgnoreIfNull] public string? LinkDigest { get; set; }
+    [BsonIgnoreIfNull] public DateTime? LinkExpiresAt { get; set; }
+
     [BsonElement("UserId")]
     [BsonIgnoreIfNull]
     public string? UserId { get; set; }

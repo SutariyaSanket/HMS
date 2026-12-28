@@ -111,6 +111,8 @@ public class PortalController : Controller
 
         var claims = new List<Claim>
         {
+            new("hms_session", Guid.NewGuid().ToString("N")),
+            new("hms_version", user.SessionVersion.ToString()),
             new(ClaimTypes.NameIdentifier, user.Id),
             new(ClaimTypes.Email, user.Email),
             new(ClaimTypes.Name, user.FullName),
@@ -121,6 +123,7 @@ public class PortalController : Controller
             CookieAuthenticationDefaults.AuthenticationScheme);
         var principal = new ClaimsPrincipal(identity);
 
+        HttpContext.Items["actorId"] = user.Id;
         await HttpContext.SignInAsync(
             CookieAuthenticationDefaults.AuthenticationScheme,
             principal,
@@ -135,8 +138,9 @@ public class PortalController : Controller
 
     [HttpPost("/auth/logout")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> LogoutAsync()
+    public async Task<IActionResult> LogoutAsync([FromServices] SessionService sessions)
     {
+        await sessions.RevokeAsync(User);
         await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
         return Redirect("/");
     }
@@ -148,28 +152,28 @@ public class PortalController : Controller
     }
 
     [HttpGet("/admin/dashboard")]
-    [Authorize(AuthenticationSchemes = CookieAuthenticationDefaults.AuthenticationScheme, Roles = Roles.Admin)]
+    [Authorize(Roles = Roles.Admin)]
     public IActionResult AdminDashboard()
     {
         return DashboardView(Roles.Admin);
     }
 
     [HttpGet("/doctor/dashboard")]
-    [Authorize(AuthenticationSchemes = CookieAuthenticationDefaults.AuthenticationScheme, Roles = Roles.Doctor)]
+    [Authorize(Roles = Roles.Doctor)]
     public IActionResult DoctorDashboard()
     {
         return DashboardView(Roles.Doctor);
     }
 
     [HttpGet("/reception/dashboard")]
-    [Authorize(AuthenticationSchemes = CookieAuthenticationDefaults.AuthenticationScheme, Roles = Roles.Receptionist)]
+    [Authorize(Roles = Roles.Receptionist)]
     public IActionResult ReceptionDashboard()
     {
         return DashboardView(Roles.Receptionist);
     }
 
     [HttpGet("/patient/dashboard")]
-    [Authorize(AuthenticationSchemes = CookieAuthenticationDefaults.AuthenticationScheme, Roles = Roles.Patient)]
+    [Authorize(Roles = Roles.Patient)]
     public IActionResult PatientDashboard()
     {
         return DashboardView(Roles.Patient);

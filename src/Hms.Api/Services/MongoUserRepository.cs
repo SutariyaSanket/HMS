@@ -43,6 +43,9 @@ public class MongoUserRepository : IUserRepository
         return _users.CountDocumentsAsync(BuildFilter(search));
     }
 
+    public Task<long> CountActiveAdminsAsync() =>
+        _users.CountDocumentsAsync(u => u.Role == Roles.Admin && u.IsActive);
+
     public Task InsertAsync(User user)
     {
         return _users.InsertOneAsync(user);
@@ -74,7 +77,7 @@ public class MongoUserRepository : IUserRepository
             return Builders<User>.Filter.Empty;
         }
 
-        var pattern = new BsonRegularExpression(search.Trim(), "i");
+        var pattern = new BsonRegularExpression(System.Text.RegularExpressions.Regex.Escape(search.Trim()), "i");
 
         return Builders<User>.Filter.Or(
             Builders<User>.Filter.Regex(user => user.Email, pattern),

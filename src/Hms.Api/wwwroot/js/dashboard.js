@@ -132,6 +132,98 @@ function renderOverview(role, summary, completedToday) {
     }
 }
 
+function createOperationTile(label, value, href, detail) {
+    const tile = document.createElement('a');
+    tile.className = 'stat-tile metric-link';
+    tile.href = href;
+
+    const labelEl = document.createElement('p');
+    labelEl.className = 'stat-tile-label';
+    labelEl.textContent = label;
+
+    const valueEl = document.createElement('p');
+    valueEl.className = 'stat-tile-value';
+    valueEl.textContent = value;
+
+    tile.append(labelEl, valueEl);
+
+    if (detail) {
+        const detailEl = document.createElement('p');
+        detailEl.className = 'metric-detail muted';
+        detailEl.textContent = detail;
+        tile.append(detailEl);
+    }
+
+    return tile;
+}
+
+function renderOperations(operations) {
+    document.getElementById('operations-loading').hidden = true;
+    document.getElementById('operations-error').hidden = true;
+
+    const tiles = document.getElementById('operations-tiles');
+    const empty = document.getElementById('operations-empty');
+    const date = operations.date || document.getElementById('operations-date').value;
+    const encodedDate = encodeURIComponent(date);
+    const count = (key) => String(Number(operations[key]) || 0);
+
+    const values = [
+        count('bookings'), count('waiting'), count('inConsultation'),
+        count('completed'), count('cancellations'), count('noShows'),
+        Number(operations.collected) || 0, Number(operations.outstanding) || 0
+    ];
+
+    document.getElementById('operations-basis').textContent =
+        `Visits are counted for ${date}. Collections use the payment date and outstanding balances use the bill date.`;
+
+    if (values.every((value) => Number(value) === 0)) {
+        tiles.hidden = true;
+        empty.hidden = false;
+        return;
+    }
+
+    empty.hidden = true;
+    tiles.replaceChildren();
+    tiles.append(
+        createOperationTile('Bookings', count('bookings'),
+            `/pages/appointments.html?date=${encodedDate}`),
+        createOperationTile('Waiting patients', count('waiting'),
+            `/pages/appointments.html?date=${encodedDate}&status=CheckedIn`),
+        createOperationTile('In consultation', count('inConsultation'),
+            `/pages/appointments.html?date=${encodedDate}&status=InConsultation`),
+        createOperationTile('Completed visits', count('completed'),
+            `/pages/appointments.html?date=${encodedDate}&status=Completed`),
+        createOperationTile('Cancellations', count('cancellations'),
+            `/pages/appointments.html?date=${encodedDate}&status=Cancelled`),
+        createOperationTile('No-shows', count('noShows'),
+            `/pages/appointments.html?date=${encodedDate}&status=NoShow`),
+        createOperationTile('Payments collected', formatAmount(operations.collected),
+            `/pages/invoices.html?status=Paid&paidDate=${encodedDate}`, 'Paid on this date'),
+        createOperationTile('Outstanding balances', formatAmount(operations.outstanding),
+            `/pages/invoices.html?status=Unpaid&date=${encodedDate}`, 'Billed on this date')
+    );
+    tiles.hidden = false;
+}
+
+async function loadOperations() {
+    const date = document.getElementById('operations-date').value;
+    document.getElementById('operations-loading').hidden = false;
+    document.getElementById('operations-error').hidden = true;
+    document.getElementById('operations-empty').hidden = true;
+    document.getElementById('operations-tiles').hidden = true;
+
+    try {
+        const query = date ? `?date=${encodeURIComponent(date)}` : '';
+        const operations = await api.get(`/dashboard/operations${query}`);
+        renderOperations(operations);
+    } catch (error) {
+        document.getElementById('operations-loading').hidden = true;
+        const errorEl = document.getElementById('operations-error');
+        errorEl.textContent = error.message;
+        errorEl.hidden = false;
+    }
+}
+
 function renderOverviewError(message) {
     document.getElementById('overview-loading').hidden = true;
     document.getElementById('overview-empty').hidden = true;
@@ -359,7 +451,7 @@ function renderAppointmentsError(message) {
 }
 
 async function initDashboardPage() {
-    if (!requireAuth()) {
+    if (!(await requireAuth())) {
         return;
     }
 
@@ -396,9 +488,19 @@ async function initDashboardPage() {
     renderHeaderDate(timeZone);
     const todayIso = dateValueInZone(new Date(), timeZone);
 
+    const operationsCard = document.getElementById('operations-card');
+    if (isAdmin) {
+        operationsCard.hidden = false;
+        const operationsDate = document.getElementById('operations-date');
+        operationsDate.value = todayIso;
+        document.getElementById('load-operations').addEventListener('click', loadOperations);
+        operationsDate.addEventListener('change', loadOperations);
+        loadOperations();
+    }
+
     const summaryPromise = api.get('/dashboard/summary');
-    const appointmentsPromise = api.get(
-        `/appointments?date=${encodeURIComponent(todayIso)}&page=1&pageSize=100`);
+    const appointmentsPromise = api.getAll(
+        `/appointments?date=${encodeURIComponent(todayIso)}`);
     const doctorsPromise = isAdmin
         ? api.get('/doctors?page=1&pageSize=8')
         : Promise.resolve(null);

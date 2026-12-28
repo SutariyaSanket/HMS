@@ -3,12 +3,21 @@
     Layout = "_PortalLayout";
     ViewData["Title"] = Model.Role + " Dashboard";
     ViewData["Accent"] = "#1b361e";
+    var workspacePath = Model.Role switch
+    {
+        "Admin" => "/pages/dashboard.html",
+        "Doctor" => "/pages/doctor-queue.html",
+        "Receptionist" => "/pages/reception.html",
+        "Patient" => "/pages/patient-dashboard.html",
+        _ => "/"
+    };
 }
 
 <section class="login-card dashboard-card" aria-labelledby="dashboard-title">
     <h1 id="dashboard-title">Welcome, @Model.FullName</h1>
     <p class="role-badge">Role: @Model.Role</p>
-    <p class="login-subtitle">Your @Model.Role dashboard is ready.</p>
+    <p class="login-subtitle">Opening your @Model.Role workspace…</p>
+    <p><a id="workspace-link" class="login-submit" href="@workspacePath">Continue to @Model.Role workspace</a></p>
 
     <form method="post" action="/auth/logout">
         @Html.AntiForgeryToken()

@@ -13,32 +13,106 @@
     <main id="main-content" class="page">
         <div class="page-header">
             <div class="page-title">
-                <h1>Reports</h1>
-                <p class="page-subtitle muted">Appointments per department per day.</p>
-            </div>
-            <div class="toolbar">
-                <label for="report-date">Date</label>
-                <input id="report-date" type="date" />
-                <button id="load-report" type="button" class="button">Show report</button>
+                <h1 id="reports-title">Reports</h1>
+                <p class="page-subtitle muted" id="reports-subtitle">Appointments per department per day.</p>
             </div>
         </div>
 
         <p id="report-message" class="state" role="status" hidden></p>
 
-        <section class="card">
-            <div class="card-header">
-                <h2 id="report-title">Department summary</h2>
-                <span id="report-total" class="count-badge">0</span>
+        <div id="admin-reports" hidden>
+            <div class="toolbar">
+                <label for="report-date">Date</label>
+                <input id="report-date" type="date" />
+                <button id="load-report" type="button" class="button">Show report</button>
             </div>
-            <div class="table-container">
-                <table id="report-table" class="data-table" hidden>
-                    <thead>
-                        <tr><th>Department</th><th>Date</th><th>Total</th><th>Completed</th><th>Cancelled</th><th>No-show</th></tr>
-                    </thead>
-                    <tbody id="report-rows"></tbody>
-                </table>
-            </div>
-            <p id="report-empty" class="empty-state" hidden>No departments found.</p>
+
+            <section class="card">
+                <div class="card-header">
+                    <h2 id="report-title">Department summary</h2>
+                    <span id="report-total" class="count-badge">0</span>
+                </div>
+                <div class="table-container">
+                    <table id="report-table" class="data-table" hidden>
+                        <thead>
+                            <tr><th>Department</th><th>Date</th><th>Total</th><th>Completed</th><th>Cancelled</th><th>No-show</th></tr>
+                        </thead>
+                        <tbody id="report-rows"></tbody>
+                    </table>
+                </div>
+                <p id="report-empty" class="empty-state" hidden>No departments found.</p>
+            </section>
+        </div>
+
+        <div id="lab-reports" hidden>
+            <section class="card">
+                <div class="card-header">
+                    <h2>Pending investigations</h2>
+                    <span id="lab-pending-count" class="count-badge">0</span>
+                </div>
+                <p class="muted">Pending laboratory orders from signed consultations. Open a patient's reports using the order's patient record.</p>
+                <div class="actions-row">
+                    <button id="lab-pending-refresh" type="button" class="button secondary">Refresh pending</button>
+                </div>
+                <p id="lab-pending-message" class="state" role="status" hidden></p>
+                <div class="table-container">
+                    <table id="lab-pending-table" class="data-table" hidden>
+                        <thead>
+                            <tr><th>Investigation</th><th>Patient</th><th>Requested</th><th>Actions</th></tr>
+                        </thead>
+                        <tbody id="lab-pending-rows"></tbody>
+                    </table>
+                </div>
+                <p id="lab-pending-empty" class="empty-state" hidden>No pending investigations.</p>
+                <div id="lab-pending-pager" class="pager" hidden>
+                    <button id="lab-pending-prev" type="button" class="button secondary">Previous</button>
+                    <span id="lab-pending-page"></span>
+                    <button id="lab-pending-next" type="button" class="button secondary">Next</button>
+                </div>
+            </section>
+
+            <section class="card">
+                <div class="card-header">
+                    <h2 id="lab-reports-title">Patient reports</h2>
+                    <span id="lab-reports-count" class="count-badge">0</span>
+                </div>
+                <p class="muted">Choose a pending investigation above, or enter the patient record ID from the order.</p>
+                <form id="lab-patient-form" class="toolbar filter-toolbar" novalidate>
+                    <div>
+                        <label for="lab-patient-id">Patient ID</label>
+                        <input id="lab-patient-id" type="text" placeholder="Patient record ID" autocomplete="off" />
+                    </div>
+                    <button type="submit" class="button">Load reports</button>
+                </form>
+                <p id="lab-selected-patient" class="muted" role="status"></p>
+                <p id="lab-reports-message" class="state" role="status" hidden></p>
+                <div class="table-container">
+                    <table id="lab-table" class="data-table" hidden>
+                        <thead>
+                            <tr><th>Investigation</th><th>Status</th><th>Result</th><th>Released</th><th>Actions</th></tr>
+                        </thead>
+                        <tbody id="lab-rows"></tbody>
+                    </table>
+                </div>
+                <p id="lab-empty" class="empty-state" hidden>No investigations for this patient.</p>
+            </section>
+
+            <section id="release-panel" class="card" hidden>
+                <h2 id="release-title">Release result</h2>
+                <p id="release-summary" class="muted"></p>
+                <label for="release-result">Result (released to patient and care team)</label>
+                <textarea id="release-result" rows="5" maxlength="8000" required></textarea>
+                <p id="release-error" class="form-error" role="alert" hidden></p>
+                <div class="actions-row">
+                    <button id="confirm-release" type="button" class="button">Release result</button>
+                    <button id="cancel-release" type="button" class="button secondary">Close</button>
+                </div>
+            </section>
+        </div>
+
+        <section id="reports-unavailable" class="card" hidden>
+            <h2>No report workflow available</h2>
+            <p id="reports-unavailable-text" class="muted"></p>
         </section>
     </main>
     <script src="/js/api.js"></script>

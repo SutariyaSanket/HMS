@@ -3,13 +3,20 @@ const APPOINTMENTS_PAGE_SIZE = 20;
 const appointmentState = {
     page: 1,
     total: 0,
-    status: '',
     timeZone: 'Asia/Kolkata',
     role: '',
     canManage: false,
+    canCheckIn: false,
     reschedule: null,
     selectedSlot: null,
-    rescheduleRequestId: 0
+    rescheduleRequestId: 0,
+    filters: {
+        search: '',
+        date: '',
+        status: '',
+        needsReschedule: false,
+        doctorId: ''
+    }
 };
 
 function canManageAppointments(role) {
@@ -24,6 +31,48 @@ function appointmentWhen(appointment) {
     return `${date} · ${start} – ${end}`;
 }
 
+function canRescheduleAppointment(appointment) {
+    return ['Scheduled', 'Rescheduled'].includes(appointment.status)
+        || (appointment.status === 'CheckedIn' && appointment.needsReschedule);
+}
+
+function canCancelAppointment(appointment) {
+    return ['Scheduled', 'CheckedIn', 'Rescheduled'].includes(appointment.status);
+}
+
+function appointmentSlip(appointment, button) {
+    setBusy(button, true, 'Preparing...');
+    printProtectedText(
+        `/appointments/${encodeURIComponent(appointment.id)}/slip`,
+        `Booking ${appointment.id}`)
+        .catch((error) => setMessage('appointments-message', error.message, 'error'))
+        .finally(() => setBusy(button, false));
+}
+
+function checkoutFollowUpLink(appointment) {
+    const params = new URLSearchParams({
+        followUpId: appointment.id,
+        doctorId: appointment.doctorId
+    });
+
+    if (appointmentState.role !== 'Patient') {
+        params.set('patientId', appointment.patientId);
+    }
+
+    return `/pages/book-appointment.html?${params.toString()}`;
+}
+
+function appendAction(container, label, className, handler) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = className || 'button secondary';
+    button.textContent = label;
+    button.addEventListener('click', handler);
+    container.append(button);
+
+    return button;
+}
+
 function renderAppointmentRows(items) {
     const body = document.getElementById('appointments-rows');
     body.replaceChildren();
@@ -33,7 +82,17 @@ function renderAppointmentRows(items) {
         row.dataset.appointmentId = appointment.id;
 
         const patientCell = document.createElement('td');
-        patientCell.textContent = appointment.patientName || '—';
+        const patientName = document.createElement('div');
+        patientName.textContent = appointment.patientName || '—';
+        const patientMeta = document.createElement('div');
+        patientMeta.className = 'muted';
+        patientMeta.textContent = [appointment.patientUhid, appointment.patientPhone]
+            .filter(Boolean).join(' · ');
+        patientCell.append(patientName);
+        if (patientMeta.textContent) {
+            patientCell.append(patientMeta);
+        }
+
         const doctorCell = document.createElement('td');
         doctorCell.textContent = appointment.doctorName || '—';
         const whenCell = document.createElement('td');
@@ -43,6 +102,12 @@ function renderAppointmentRows(items) {
         badge.className = `status-badge status-${(appointment.status || '').toLowerCase()}`;
         badge.textContent = appointment.status || '—';
         statusCell.append(badge);
+        if (appointment.needsReschedule) {
+            const flag = document.createElement('div');
+            flag.className = 'status-badge status-rescheduled';
+            flag.textContent = 'Needs reschedule';
+            statusCell.append(flag);
+        }
         const reasonCell = document.createElement('td');
         reasonCell.textContent = appointment.reason || '—';
 
@@ -52,30 +117,50 @@ function renderAppointmentRows(items) {
         const isStaff = appointmentState.role === 'Receptionist'
             || appointmentState.role === 'Admin';
 
+        if (appointmentState.canManage && canRescheduleAppointment(appointment)) {
+            appendAction(actionCell, 'Reschedule', 'button secondary', () => openReschedule(appointment));
+        }
+
+        if (appointmentState.canManage && canCancelAppointment(appointment)) {
+            appendAction(actionCell, 'Cancel', 'link-button danger', () => cancelAppointment(appointment));
+        }
+
+        if (appointmentState.canCheckIn && appointment.status === 'Scheduled') {
+            appendAction(actionCell, 'Check in', 'button', () => checkInAppointment(appointment));
+        }
+
+        if (isStaff && appointment.status === 'Scheduled') {
+            appendAction(actionCell, 'No-show', 'link-button danger', () => markNoShow(appointment));
+        }
+
+        if (appointmentState.role === 'Doctor' && appointment.hasSignedSummary) {
+            const signed = document.createElement('a');
+            signed.className = 'button secondary';
+            signed.href = '/pages/doctor-queue.html?appointmentId=' + encodeURIComponent(appointment.id);
+            signed.textContent = 'View / amend consultation';
+            actionCell.append(signed);
+        }
+
         if (isStaff && appointment.status === 'Completed') {
             const invoiceLink = document.createElement('a');
             invoiceLink.className = 'button secondary';
-            invoiceLink.textContent = 'Create invoice';
+            invoiceLink.textContent = 'Visit bill';
             invoiceLink.href =
-                `/pages/invoice-form.html?appointmentId=${encodeURIComponent(appointment.id)}`;
+                `/pages/invoices.html?appointmentId=${encodeURIComponent(appointment.id)}`;
             actionCell.append(invoiceLink);
-        } else if (appointmentState.canManage && appointment.status === 'Scheduled') {
-            const reschedule = document.createElement('button');
-            reschedule.type = 'button';
-            reschedule.className = 'button secondary';
-            reschedule.textContent = 'Reschedule';
-            reschedule.addEventListener('click', () => openReschedule(appointment));
-
-            const cancel = document.createElement('button');
-            cancel.type = 'button';
-            cancel.className = 'link-button danger';
-            cancel.textContent = 'Cancel';
-            cancel.addEventListener('click', () => cancelAppointment(appointment));
-
-            actionCell.append(reschedule, cancel);
-        } else {
-            actionCell.textContent = '—';
         }
+
+        if (appointmentState.canManage && appointment.status === 'Completed') {
+            const followUp = document.createElement('a');
+            followUp.className = 'button secondary';
+            followUp.textContent = 'Book follow-up';
+            followUp.href = checkoutFollowUpLink(appointment);
+            actionCell.append(followUp);
+        }
+
+        appendAction(actionCell, 'Print slip', 'button secondary', (event) => {
+            appointmentSlip(appointment, event.currentTarget);
+        });
 
         row.append(patientCell, doctorCell, whenCell, statusCell, reasonCell, actionCell);
         body.append(row);
@@ -89,6 +174,14 @@ function renderAppointmentPager(total, page, pageSize) {
         `Page ${page} of ${totalPages} · ${total} appointment${total === 1 ? '' : 's'}`;
     document.getElementById('appointments-prev').disabled = page <= 1;
     document.getElementById('appointments-next').disabled = page >= totalPages;
+}
+
+function syncAppointmentFiltersFromInputs() {
+    appointmentState.filters.search = document.getElementById('appointment-search').value.trim();
+    appointmentState.filters.date = document.getElementById('appointment-date-filter').value;
+    appointmentState.filters.status = document.getElementById('status-filter').value;
+    appointmentState.filters.needsReschedule = document.getElementById('needs-reschedule-filter').checked;
+    appointmentState.page = 1;
 }
 
 async function loadAppointments(successMessage) {
@@ -105,8 +198,20 @@ async function loadAppointments(successMessage) {
             pageSize: String(APPOINTMENTS_PAGE_SIZE)
         });
 
-        if (appointmentState.status) {
-            params.set('status', appointmentState.status);
+        if (appointmentState.filters.status) {
+            params.set('status', appointmentState.filters.status);
+        }
+        if (appointmentState.filters.date) {
+            params.set('date', appointmentState.filters.date);
+        }
+        if (appointmentState.filters.search) {
+            params.set('search', appointmentState.filters.search);
+        }
+        if (appointmentState.filters.needsReschedule) {
+            params.set('needsReschedule', 'true');
+        }
+        if (appointmentState.filters.doctorId) {
+            params.set('doctorId', appointmentState.filters.doctorId);
         }
 
         const result = await api.get(`/appointments?${params.toString()}`);
@@ -130,28 +235,56 @@ async function loadAppointments(successMessage) {
     }
 }
 
-async function cancelAppointment(appointment) {
-    const confirmed = window.confirm(
-        `Cancel appointment with ${appointment.doctorName || 'the doctor'} on ` +
-        `${formatDateInZone(appointment.startTime, appointmentState.timeZone)}?`);
+async function checkInAppointment(appointment) {
+    try {
+        const updated = await api.post(`/appointments/${encodeURIComponent(appointment.id)}/checkin`, {});
+        await loadAppointments(
+            `Checked in ${updated.patientName || appointment.patientName || 'patient'} · token ${updated.tokenNumber}.`);
+    } catch (error) {
+        await loadAppointments();
+        setMessage('appointments-message', error.message, 'error');
+    }
+}
 
+async function markNoShow(appointment) {
+    const confirmed = await confirmDialog(
+        `Record ${appointment.patientName || 'this patient'} as a no-show?`,
+        { danger: true, confirmLabel: 'Record no-show' });
     if (!confirmed) {
         return;
     }
 
     try {
-        await api.delete(`/appointments/${encodeURIComponent(appointment.id)}`);
+        await api.patch(`/appointments/${encodeURIComponent(appointment.id)}/status`, { status: 'NoShow' });
+        await loadAppointments('Appointment marked as no-show.');
+    } catch (error) {
+        await loadAppointments();
+        setMessage('appointments-message', error.message, 'error');
+    }
+}
+
+async function cancelAppointment(appointment) {
+    const reason = window.prompt(
+        `Cancel appointment with ${appointment.doctorName || 'the doctor'} on ` +
+        `${formatDateInZone(appointment.startTime, appointmentState.timeZone)}?\n\n` +
+        'Reason for cancellation (optional):',
+        '');
+
+    if (reason === null) {
+        return;
+    }
+
+    try {
+        const query = reason.trim() ? `?reason=${encodeURIComponent(reason.trim())}` : '';
+        await api.delete(`/appointments/${encodeURIComponent(appointment.id)}${query}`);
 
         if (appointmentState.reschedule?.id === appointment.id) {
             closeReschedule();
         }
 
         await loadAppointments('Appointment cancelled.');
-
-        if (appointmentState.reschedule) {
-            await loadRescheduleSlots();
-        }
     } catch (error) {
+        await loadAppointments();
         setMessage('appointments-message', error.message, 'error');
     }
 }
@@ -192,21 +325,23 @@ async function loadRescheduleSlots() {
 
     try {
         const slots = await api.get(
-            `/doctors/${encodeURIComponent(appointment.doctorId)}/slots?date=${encodeURIComponent(date)}`);
+            `/appointments/${encodeURIComponent(appointment.id)}/reschedule-slots?date=${encodeURIComponent(date)}`);
 
         if (requestId !== appointmentState.rescheduleRequestId
             || appointmentState.reschedule?.id !== appointment.id) {
             return;
         }
 
-        if (slots.length === 0) {
+        const available = slots.filter((slot) => slot.status === 'Available');
+
+        if (available.length === 0) {
             setMessage('reschedule-slots-message', 'No free slots for this date.', 'empty');
             return;
         }
 
         setMessage('reschedule-slots-message', '', '');
 
-        slots.forEach((slot) => {
+        available.forEach((slot) => {
             const button = document.createElement('button');
             button.type = 'button';
             button.className = 'slot-button';
@@ -285,6 +420,7 @@ async function submitReschedule() {
 
         if (error.status === 409) {
             await loadRescheduleSlots();
+            await loadAppointments();
         }
     } finally {
         setBusy(button, false);
@@ -294,12 +430,12 @@ async function submitReschedule() {
 async function initAppointmentsPage() {
     const table = document.getElementById('appointments-table');
 
-    if (!table || !requireAuth()) {
+    if (!table || !(await requireAuth())) {
         return;
     }
 
     const user = getStoredUser();
-    const knownRoles = ['Admin', 'Receptionist', 'Doctor', 'Patient'];
+    const knownRoles = ['Admin', 'Receptionist', 'Doctor', 'Patient', 'Nurse'];
 
     if (!user || !knownRoles.includes(user.role)) {
         setMessage('appointments-message', 'You do not have access to appointments.', 'error');
@@ -308,8 +444,11 @@ async function initAppointmentsPage() {
 
     appointmentState.role = user.role;
     appointmentState.canManage = canManageAppointments(user.role);
+    appointmentState.canCheckIn = ['Receptionist', 'Admin', 'Nurse'].includes(user.role);
     document.getElementById('appointments-title').textContent =
         user.role === 'Patient' ? 'My appointments' : 'Appointments';
+    document.getElementById('appointments-subtitle').textContent =
+        'Filter by visit date, status, reschedule need, reference, UHID, contact or patient name.';
 
     if (appointmentState.canManage) {
         document.getElementById('book-link').hidden = false;
@@ -323,9 +462,39 @@ async function initAppointmentsPage() {
         return;
     }
 
-    document.getElementById('status-filter').addEventListener('change', (event) => {
-        appointmentState.status = event.target.value;
-        appointmentState.page = 1;
+    const params = new URLSearchParams(window.location.search);
+    appointmentState.filters.search = params.get('search') || '';
+    appointmentState.filters.date = params.get('date') || '';
+    appointmentState.filters.status = params.get('status') || '';
+    appointmentState.filters.needsReschedule = params.get('needsReschedule') === 'true';
+    appointmentState.filters.doctorId = params.get('doctorId') || '';
+    document.getElementById('appointment-search').value = appointmentState.filters.search;
+    document.getElementById('appointment-date-filter').value = appointmentState.filters.date;
+    document.getElementById('status-filter').value = appointmentState.filters.status;
+    document.getElementById('needs-reschedule-filter').checked =
+        appointmentState.filters.needsReschedule;
+
+    let searchTimer = 0;
+    document.getElementById('appointment-search').addEventListener('input', () => {
+        window.clearTimeout(searchTimer);
+        searchTimer = window.setTimeout(() => {
+            syncAppointmentFiltersFromInputs();
+            loadAppointments();
+        }, 300);
+    });
+    ['appointment-date-filter', 'status-filter', 'needs-reschedule-filter'].forEach((id) => {
+        document.getElementById(id).addEventListener('change', () => {
+            syncAppointmentFiltersFromInputs();
+            loadAppointments();
+        });
+    });
+    document.getElementById('appointment-filter-clear').addEventListener('click', () => {
+        document.getElementById('appointment-search').value = '';
+        document.getElementById('appointment-date-filter').value = '';
+        document.getElementById('status-filter').value = '';
+        document.getElementById('needs-reschedule-filter').checked = false;
+        appointmentState.filters.doctorId = '';
+        syncAppointmentFiltersFromInputs();
         loadAppointments();
     });
 

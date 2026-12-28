@@ -59,7 +59,7 @@ builder.Services
     .AddPolicyScheme("HmsAuth", "JWT for API, cookie for portal", options =>
     {
         options.ForwardDefaultSelector = context =>
-            context.Request.Path.StartsWithSegments("/api")
+            context.Request.Path.StartsWithSegments("/api") && context.Request.Headers.ContainsKey("Authorization")
                 ? JwtBearerDefaults.AuthenticationScheme
                 : CookieAuthenticationDefaults.AuthenticationScheme;
     })
@@ -89,17 +89,24 @@ builder.Services
         options.AccessDeniedPath = "/auth/denied";
         options.Events.OnRedirectToLogin = context =>
         {
-            context.Response.Redirect("/");
+            if (context.Request.Path.StartsWithSegments("/api"))
+                context.Response.StatusCode = 401;
+            else
+                context.Response.Redirect("/");
             return Task.CompletedTask;
         };
         options.Events.OnRedirectToAccessDenied = context =>
         {
-            context.Response.Redirect("/auth/denied");
+            if (context.Request.Path.StartsWithSegments("/api"))
+                context.Response.StatusCode = 403;
+            else
+                context.Response.Redirect("/auth/denied");
             return Task.CompletedTask;
         };
     });
 
 builder.Services.AddAuthorization();
+builder.Services.AddAntiforgery(options => options.HeaderName = "X-CSRF-TOKEN");
 
 var allowedOrigins = builder.Configuration
     .GetSection("Cors:AllowedOrigins")
@@ -184,19 +191,27 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<HospitalSeeder>();
 builder.Services.AddScoped<UserService>();
 builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<SessionService>();
 builder.Services.AddScoped<PatientService>();
+builder.Services.AddScoped<PatientLinkService>();
 builder.Services.AddScoped<DepartmentService>();
 builder.Services.AddScoped<SlotService>();
 builder.Services.AddScoped<DoctorService>();
 builder.Services.AddScoped<AppointmentService>();
 builder.Services.AddScoped<MedicalRecordService>();
 builder.Services.AddScoped<InvoiceService>();
+builder.Services.AddScoped<ConsultationService>();
+builder.Services.AddScoped<VisitBilling>();
 builder.Services.AddScoped<DashboardService>();
 builder.Services.AddScoped<SchedulingService>();
 builder.Services.AddScoped<AdminSeeder>();
 builder.Services.AddScoped<DbSeeder>();
 
-builder.Services.AddControllersWithViews()
+builder.Services.AddControllersWithViews(options =>
+{
+    options.Filters.Add<AuditFilter>();
+    options.Filters.Add<WorkflowWriteFilter>();
+})
     .ConfigureApiBehaviorOptions(options =>
     {
         options.InvalidModelStateResponseFactory = context =>
@@ -261,6 +276,7 @@ app.UseRouting();
 app.UseCors("app");
 app.UseRateLimiter();
 app.UseAuthentication();
+app.UseMiddleware<PortalAccessMiddleware>();
 app.UseAuthorization();
 
 app.MapGet("/health", async (IMongoDatabase database) =>
@@ -318,6 +334,12 @@ try
 catch (Exception exception)
 {
     app.Logger.LogError(exception, "Could not seed demo login accounts.");
+}
+
+using (var scope = app.Services.CreateScope())
+{
+    await scope.ServiceProvider.GetRequiredService<VisitBilling>().RecoverAsync();
+    await scope.ServiceProvider.GetRequiredService<ConsultationService>().RecoverAsync();
 }
 
 app.Run();

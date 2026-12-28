@@ -24,6 +24,22 @@ function setBusy(button, busy, busyText) {
     button.disabled = busy;
 }
 
+// Only accept named portal destinations from the public homepage.
+const requestedPage = new URLSearchParams(window.location.search).get('next');
+
+function finishSignIn(response) {
+    setSession(response.token, response.user);
+    const role = response.user.role;
+
+    if (requestedPage === 'booking' && ['Patient', 'Receptionist', 'Admin'].includes(role)) {
+        window.location.href = '/pages/book-appointment.html';
+    } else if (requestedPage === 'doctors') {
+        window.location.href = '/pages/doctors.html';
+    } else {
+        redirectToHome(role);
+    }
+}
+
 function wireLoginForm() {
     const form = document.getElementById('login-form');
 
@@ -44,8 +60,7 @@ function wireLoginForm() {
                 password: form.password.value
             });
 
-            setSession(response.token, response.user);
-            redirectToHome(response.user.role);
+            finishSignIn(response);
         } catch (error) {
             showFormError('form-error', error.message);
         } finally {
@@ -77,11 +92,11 @@ function wireRegisterForm() {
                 gender: form.gender.value,
                 phone: form.phone.value,
                 address: form.address.value,
-                bloodGroup: form.bloodGroup.value || null
+                bloodGroup: form.bloodGroup.value || null,
+                registrationCode: form.elements.registrationCode?.value.trim() || null
             });
 
-            setSession(response.token, response.user);
-            redirectToHome(response.user.role);
+            finishSignIn(response);
         } catch (error) {
             showFormError('form-error', error.message);
         } finally {
@@ -90,30 +105,17 @@ function wireRegisterForm() {
     });
 }
 
-function wireHome() {
-    if (!document.getElementById('home-view')) {
-        return;
-    }
-
-    if (!requireAuth()) {
-        return;
-    }
-
-    const user = getStoredUser();
-
-    if (!user) {
-        clearSession();
-        redirectToLogin();
-        return;
-    }
-
-    window.location.href = typeof roleHomePath === 'function'
-        ? roleHomePath(user.role)
-        : '/';
-}
-
 document.addEventListener('DOMContentLoaded', () => {
+    if (requestedPage === 'booking' || requestedPage === 'doctors') {
+        const link = document.querySelector('.auth-footer a');
+        if (link) link.search = '?next=' + requestedPage;
+        if (document.getElementById('login-form')) {
+            document.querySelector('.auth-subtitle').textContent = requestedPage === 'booking'
+                ? 'Sign in to book an appointment.'
+                : 'Sign in to find a doctor.';
+        }
+    }
+
     wireLoginForm();
     wireRegisterForm();
-    wireHome();
 });

@@ -7,7 +7,7 @@ function doctorUrl(id) {
 
 async function loadDoctorDepartments() {
     const select = document.getElementById('department-filter');
-    const departments = await api.get('/departments?page=1&pageSize=100');
+    const departments = await api.getAll('/departments');
     departments.items.forEach((department) => {
         const option = document.createElement('option');
         option.value = department.id;
@@ -95,7 +95,7 @@ async function loadDoctors() {
 
 async function initDoctorsPage() {
     const list = document.getElementById('doctors-list');
-    if (!list || !requireAuth()) return;
+    if (!list || !(await requireAuth())) return;
     if (getStoredUser()?.role === 'Admin') document.getElementById('new-doctor').hidden = false;
     try {
         await loadDoctorDepartments();

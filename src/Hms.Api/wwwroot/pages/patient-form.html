@@ -51,8 +51,16 @@
             <label for="address">Address</label>
             <input id="address" name="address" type="text" />
 
-            <label for="bloodGroup">Blood group (optional)</label>
-            <input id="bloodGroup" name="bloodGroup" type="text" maxlength="5" placeholder="e.g. O+" />
+            <div class="field-row">
+                <div>
+                    <label for="bloodGroup">Blood group (optional)</label>
+                    <input id="bloodGroup" name="bloodGroup" type="text" maxlength="5" placeholder="e.g. O+" />
+                </div>
+                <div>
+                    <label for="allergies">Allergies (optional)</label>
+                    <input id="allergies" name="allergies" type="text" maxlength="200" placeholder="None known" />
+                </div>
+            </div>
 
             <fieldset>
                 <legend>Emergency contact (optional)</legend>

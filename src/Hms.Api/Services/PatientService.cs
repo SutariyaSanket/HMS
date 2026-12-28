@@ -40,6 +40,22 @@ public class PatientService
         };
     }
 
+    public async Task<PagedResult<PatientDto>> AssignedAsync(string doctorId, string? search, int page, int pageSize)
+    {
+        var (patients, total) = await _repository.AssignedAsync(doctorId, search, (page - 1) * pageSize, pageSize);
+        return new PagedResult<PatientDto> { Items = patients.Select(ToDto).ToList(), Total = total, Page = page, PageSize = pageSize };
+    }
+
+    public async Task<PatientDto> ContactAsync(CurrentUser current, ContactRequest request)
+    {
+        var patient = await GetOwnPatientAsync(current);
+        patient.Phone = request.Phone.Trim();
+        patient.Address = request.Address?.Trim() ?? "";
+        if (request.EmergencyContact != null) patient.EmergencyContact = ToEmergencyContact(request.EmergencyContact);
+        await _repository.UpdateAsync(patient);
+        return ToDto(patient);
+    }
+
     public async Task<PatientDto> GetOwnAsync(CurrentUser current)
     {
         if (current.Role != Roles.Patient)
@@ -86,6 +102,8 @@ public class PatientService
             throw ApiException.Forbidden("Only administrators and receptionists can register patients.");
         }
 
+        if (await _repository.PossibleDuplicateAsync(request.Phone.Trim(), NormalizeDateOfBirth(request.DateOfBirth)))
+            throw ApiException.Conflict("Possible existing patient. Verify identity before registering.");
         var patient = new Patient
         {
             UserId = null,
@@ -181,7 +199,7 @@ public class PatientService
     public static PatientDto ToDto(Patient patient) => new()
     {
         Id = patient.Id,
-        Uhid = string.IsNullOrWhiteSpace(patient.UHID) ? GenerateUhid() : patient.UHID,
+        Uhid = string.IsNullOrWhiteSpace(patient.UHID) ? $"SNJ-{patient.Id}" : patient.UHID,
         UserId = patient.UserId,
         FullName = patient.FullName,
         DateOfBirth = patient.DateOfBirth,
@@ -203,7 +221,7 @@ public class PatientService
     public static string GenerateUhid()
     {
         var year = DateTime.UtcNow.Year;
-        var suffix = (int)(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() % 1000000);
+        var suffix = System.Security.Cryptography.RandomNumberGenerator.GetInt32(1000000);
 
         return $"SNJ-{year}-{suffix:D6}";
     }
@@ -239,7 +257,7 @@ public class PatientService
         }
     }
 
-    private static DateTime NormalizeDateOfBirth(DateTime value)
+    internal static DateTime NormalizeDateOfBirth(DateTime value)
     {
         var date = DateTime.SpecifyKind(value.Date, DateTimeKind.Utc);
 

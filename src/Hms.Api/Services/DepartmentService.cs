@@ -9,11 +9,13 @@ public class DepartmentService
 {
     private readonly IDepartmentRepository _departments;
     private readonly IDoctorRepository _doctors;
+    private readonly IAppointmentRepository? _appointments;
 
-    public DepartmentService(IDepartmentRepository departments, IDoctorRepository doctors)
+    public DepartmentService(IDepartmentRepository departments, IDoctorRepository doctors, IAppointmentRepository? appointments = null)
     {
         _departments = departments;
         _doctors = doctors;
+        _appointments = appointments;
     }
 
     public async Task<PagedResult<DepartmentDto>> ListAsync(int page, int pageSize, string? search)
@@ -102,6 +104,12 @@ public class DepartmentService
         department.IsActive = request.IsActive;
 
         await _departments.UpdateAsync(department);
+        if (!department.IsActive && _appointments != null)
+        {
+            var doctors = await _doctors.ListAsync(id, null, 0, int.MaxValue);
+            foreach (var doctor in doctors)
+                await _appointments.FlagFutureAppointmentsForRescheduleAsync(doctor.Id, DateTime.UtcNow, null);
+        }
 
         return ToDto(department);
     }

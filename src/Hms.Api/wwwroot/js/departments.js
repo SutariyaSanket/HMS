@@ -15,25 +15,37 @@ function resetDepartmentForm() {
 
     departmentState.editingId = null;
     form.reset();
+    form.elements.consultationFee.value = '0';
+    form.elements.isActive.checked = true;
+    form.elements.isActive.disabled = true;
     document.getElementById('department-form-title').textContent = 'New department';
     document.getElementById('department-cancel').hidden = true;
+    showFormError('department-error', '');
 }
 
 function startDepartmentEdit(department) {
     const form = document.getElementById('department-form');
 
     departmentState.editingId = department.id;
+    form.elements.code.value = department.code || '';
     form.elements.name.value = department.name;
     form.elements.description.value = department.description || '';
+    form.elements.floor.value = department.floor || '';
+    form.elements.rooms.value = department.rooms || '';
+    form.elements.type.value = department.type || '';
+    form.elements.consultationFee.value = String(department.consultationFee ?? 0);
+    form.elements.isActive.checked = department.isActive !== false;
+    form.elements.isActive.disabled = false;
     document.getElementById('department-form-title').textContent = `Edit ${department.name}`;
     document.getElementById('department-cancel').hidden = false;
+    showFormError('department-error', '');
     form.elements.name.focus();
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function addDepartmentCell(row, text) {
     const cell = document.createElement('td');
-    cell.textContent = text;
+    cell.textContent = text || '—';
 
     return cell;
 }
@@ -60,17 +72,33 @@ function renderDepartmentRows(items) {
         remove.addEventListener('click', () => deleteDepartment(department));
 
         actions.append(edit, remove);
+
+        const statusCell = document.createElement('td');
+        const badge = document.createElement('span');
+        badge.className = `status-badge status-${department.isActive === false ? 'cancelled' : 'completed'}`;
+        badge.textContent = department.isActive === false ? 'Inactive' : 'Active';
+        statusCell.append(badge);
+
+        const location = [department.floor, department.rooms].filter(Boolean).join(' · ') || '—';
+
         row.append(
+            addDepartmentCell(row, department.code),
             addDepartmentCell(row, department.name),
-            addDepartmentCell(row, department.description || '—'),
+            addDepartmentCell(row, department.type),
+            addDepartmentCell(row, location),
+            addDepartmentCell(row, formatAmount(department.consultationFee)),
+            statusCell,
             actions);
+        row.children[2].textContent = department.type || '—';
+        row.children[3].textContent = location;
         body.append(row);
     });
 }
 
 async function deleteDepartment(department) {
-    const confirmed = window.confirm(
-        `Delete department "${department.name}"? This cannot be undone.`);
+    const confirmed = await confirmDialog(
+        `Delete department "${department.name}"? This cannot be undone.`,
+        { danger: true, confirmLabel: 'Delete department' });
 
     if (!confirmed) {
         return;
@@ -134,16 +162,10 @@ function renderDepartmentPager(total, page, pageSize) {
     document.getElementById('departments-next').disabled = page >= totalPages;
 }
 
-function initDepartmentsPage() {
+async function initDepartmentsPage() {
     const form = document.getElementById('department-form');
 
-    if (!form) {
-        return;
-    }
-
-    const user = getStoredUser();
-
-    if (!user) {
+    if (!form || !(await requireAuth())) {
         return;
     }
 
@@ -153,35 +175,54 @@ function initDepartmentsPage() {
         return;
     }
 
+    form.elements.isActive.disabled = true;
+
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
+        showFormError('department-error', '');
 
         const name = form.elements.name.value.trim();
-        const description = form.elements.description.value.trim();
+        const fee = Number(form.elements.consultationFee.value);
 
         if (!name) {
-            setMessage('departments-message', 'Department name is required.', 'error');
+            showFormError('department-error', 'Department name is required.');
             return;
         }
+
+        if (!Number.isFinite(fee) || fee < 0) {
+            showFormError('department-error', 'Consultation fee must be zero or more.');
+            return;
+        }
+
+        const payload = {
+            code: form.elements.code.value.trim() || null,
+            name,
+            description: form.elements.description.value.trim() || null,
+            floor: form.elements.floor.value.trim() || null,
+            rooms: form.elements.rooms.value.trim() || null,
+            type: form.elements.type.value.trim() || null,
+            consultationFee: fee
+        };
 
         const submit = form.querySelector('button[type="submit"]');
         submit.disabled = true;
 
         try {
             if (departmentState.editingId) {
+                payload.isActive = form.elements.isActive.checked;
                 await api.put(
                     `/departments/${encodeURIComponent(departmentState.editingId)}`,
-                    { name, description });
+                    payload);
                 setMessage('departments-message', `Saved "${name}".`, 'success');
             } else {
-                await api.post('/departments', { name, description });
+                await api.post('/departments', payload);
                 setMessage('departments-message', `Created "${name}".`, 'success');
             }
 
             resetDepartmentForm();
             await loadDepartments();
         } catch (error) {
-            setMessage('departments-message', error.message, 'error');
+            showFormError('department-error', error.message);
         } finally {
             submit.disabled = false;
         }
@@ -216,7 +257,7 @@ function initDepartmentsPage() {
         loadDepartments();
     });
 
-    loadDepartments();
+    await loadDepartments();
 }
 
 document.addEventListener('DOMContentLoaded', initDepartmentsPage);

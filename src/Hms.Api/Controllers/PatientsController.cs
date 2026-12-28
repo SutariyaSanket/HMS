@@ -12,10 +12,14 @@ namespace Hms.Api.Controllers;
 public class PatientsController : ControllerBase
 {
     private readonly PatientService _patientService;
+    private readonly IDoctorRepository _doctors;
+    private readonly IAppointmentRepository _appointments;
 
-    public PatientsController(PatientService patientService)
+    public PatientsController(PatientService patientService, IDoctorRepository doctors, IAppointmentRepository appointments)
     {
         _patientService = patientService;
+        _doctors = doctors;
+        _appointments = appointments;
     }
 
     [HttpGet]
@@ -25,6 +29,9 @@ public class PatientsController : ControllerBase
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null)
     {
+        if (User.IsInRole(Roles.Doctor))
+            return Ok(await _patientService.AssignedAsync(await DoctorIdAsync(), search,
+                Paging.NormalizePage(page), Paging.NormalizePageSize(pageSize)));
         var result = await _patientService.ListAsync(
             CurrentUser(),
             Paging.NormalizePage(page),
@@ -33,6 +40,15 @@ public class PatientsController : ControllerBase
 
         return Ok(result);
     }
+
+    [HttpPost("{id}/registration-code")]
+    [Authorize(Roles = Roles.Admin + "," + Roles.Receptionist)]
+    public Task<object> RegistrationCode(string id, VerificationRequest request, [FromServices] PatientLinkService links)
+        => links.IssueAsync(id, request);
+
+    [HttpPatch("me")]
+    [Authorize(Roles = Roles.Patient)]
+    public Task<PatientDto> Contact(ContactRequest request) => _patientService.ContactAsync(CurrentUser(), request);
 
     [HttpGet("me")]
     [Authorize(Roles = Roles.Patient)]
@@ -47,6 +63,7 @@ public class PatientsController : ControllerBase
     [Authorize(Roles = Roles.All)]
     public async Task<ActionResult<PatientDto>> GetByIdAsync(string id)
     {
+        await CheckDoctorAsync(id);
         var patient = await _patientService.GetByIdAsync(CurrentUser(), id);
 
         return Ok(patient);
@@ -57,6 +74,7 @@ public class PatientsController : ControllerBase
     public async Task<ActionResult<PatientDto>> LookupByPhoneAsync([FromQuery] string phone)
     {
         var patient = await _patientService.FindByPhoneAsync(phone);
+        if (patient != null) await CheckDoctorAsync(patient.Id);
         return patient is null ? NotFound() : Ok(patient);
     }
 
@@ -87,6 +105,17 @@ public class PatientsController : ControllerBase
         await _patientService.DeleteAsync(CurrentUser(), id);
 
         return NoContent();
+    }
+
+    private async Task<string> DoctorIdAsync() =>
+        (await _doctors.FindByUserIdAsync(CurrentUser().UserId!))?.Id
+        ?? throw Middleware.ApiException.Forbidden("Doctor profile required.");
+
+    private async Task CheckDoctorAsync(string id)
+    {
+        if (User.IsInRole(Roles.Doctor) &&
+            !await _appointments.HasScheduledOrCompletedAppointmentAsync(await DoctorIdAsync(), id))
+            throw Middleware.ApiException.Forbidden("No care relationship.");
     }
 
     private CurrentUser CurrentUser() => new(

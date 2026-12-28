@@ -28,10 +28,24 @@
             <p id="patient-search-message" class="state" role="status" hidden></p>
             <div id="patient-results" class="patient-results"></div>
             <p id="selected-patient" class="muted" role="status">No patient selected.</p>
+            <div id="selected-patient-actions" class="actions-row" hidden>
+                <button id="issue-registration-code" type="button" class="button secondary" hidden>Issue portal registration code</button>
+            </div>
+            <div id="registration-code-card" class="card-inner" hidden>
+                <h3>Portal registration code</h3>
+                <p class="muted">Give this code privately to the verified patient. It expires in 15 minutes. Do not put it in a URL.</p>
+                <p><strong id="registration-code-value" class="registration-code"></strong></p>
+                <p id="registration-code-expiry" class="muted"></p>
+                <p id="registration-code-error" class="form-error" role="alert" hidden></p>
+                <div class="actions-row">
+                    <button id="registration-code-copy" type="button" class="button secondary">Copy code</button>
+                    <button id="registration-code-hide" type="button" class="button secondary">Hide code</button>
+                </div>
+            </div>
 
             <details id="register-details">
                 <summary class="button secondary">Register new patient</summary>
-                <form id="register-form" class="card-inner" novalidate>
+                <form id="walkin-registration" class="card-inner" novalidate>
                     <div class="field-row">
                         <div>
                             <label for="reg-fullName">Full name</label>
@@ -134,6 +148,17 @@
                 <h2>Today's appointments</h2>
                 <button id="load-today" type="button" class="button secondary">Refresh list</button>
             </div>
+            <div class="toolbar">
+                <label class="sr-only" for="appointment-search">Search appointments</label>
+                <input id="appointment-search" type="search" placeholder="Search reference, UHID, phone or name" autocomplete="off" />
+            </div>
+            <div id="appointment-buckets" class="bucket-tabs" role="tablist" aria-label="Appointment buckets">
+                <button type="button" class="bucket-tab" role="tab" data-bucket="expected" aria-selected="true">Expected <span id="bucket-expected-count">0</span></button>
+                <button type="button" class="bucket-tab" role="tab" data-bucket="waiting" aria-selected="false">Waiting <span id="bucket-waiting-count">0</span></button>
+                <button type="button" class="bucket-tab" role="tab" data-bucket="active" aria-selected="false">Active <span id="bucket-active-count">0</span></button>
+                <button type="button" class="bucket-tab" role="tab" data-bucket="completed" aria-selected="false">Completed <span id="bucket-completed-count">0</span></button>
+                <button type="button" class="bucket-tab" role="tab" data-bucket="other" aria-selected="false">Other <span id="bucket-other-count">0</span></button>
+            </div>
             <p id="today-message" class="state" role="status" hidden></p>
             <div class="table-container">
                 <table id="today-table" class="data-table" hidden>
@@ -152,6 +177,22 @@
                 </table>
             </div>
             <p id="today-empty" class="empty-state" hidden>No appointments for today yet.</p>
+        </section>
+
+        <section id="reception-pay-panel" class="card pay-panel" hidden>
+            <h2>Collect payment</h2>
+            <p id="reception-pay-summary" class="muted"></p>
+            <label for="reception-payment-method">Payment method</label>
+            <select id="reception-payment-method">
+                <option value="Cash">Cash</option>
+                <option value="Card">Card</option>
+                <option value="UPI">UPI</option>
+            </select>
+            <p id="reception-pay-error" class="form-error" role="alert" hidden></p>
+            <div class="actions-row">
+                <button type="button" id="reception-confirm-pay" class="button">Confirm payment</button>
+                <button type="button" id="reception-cancel-pay" class="button secondary">Close</button>
+            </div>
         </section>
 
         <section id="token-slip" class="card print-area" hidden>

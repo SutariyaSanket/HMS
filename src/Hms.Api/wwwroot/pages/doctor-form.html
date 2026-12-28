@@ -31,16 +31,55 @@
                 <input id="password" name="password" type="password" minlength="8" maxlength="100" autocomplete="new-password" required />
             </div>
             <h2>Professional details</h2>
+            <div class="field-row">
+                <div>
+                    <label for="registration-no">Registration number</label>
+                    <input id="registration-no" name="registrationNo" maxlength="40" />
+                </div>
+                <div>
+                    <label for="gender">Gender</label>
+                    <select id="gender" name="gender">
+                        <option value="">Not specified</option>
+                        <option value="Male">Male</option>
+                        <option value="Female">Female</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="experience-years">Experience (years)</label>
+                    <input id="experience-years" name="experienceYears" type="number" min="0" max="80" step="1" value="0" />
+                </div>
+            </div>
+            <div class="field-row">
+                <div>
+                    <label for="phone">Phone</label>
+                    <input id="phone" name="phone" type="tel" maxlength="20" />
+                </div>
+                <div>
+                    <label for="room">Room</label>
+                    <input id="room" name="room" maxlength="30" />
+                </div>
+            </div>
             <label for="department">Department</label>
             <select id="department" name="departmentId" required></select>
             <label for="specialization">Specialization</label>
             <input id="specialization" name="specialization" maxlength="120" required />
             <label for="qualification">Qualification</label>
             <input id="qualification" name="qualification" maxlength="200" required />
-            <label for="fee">Consultation fee</label>
-            <input id="fee" name="consultationFee" type="number" min="0" max="10000000" step="0.01" required />
-            <label for="slot-minutes">Appointment slot (minutes)</label>
-            <input id="slot-minutes" name="slotMinutes" type="number" min="10" max="120" value="30" required />
+            <div class="field-row">
+                <div>
+                    <label for="fee">Consultation fee</label>
+                    <input id="fee" name="consultationFee" type="number" min="0" max="10000000" step="0.01" required />
+                </div>
+                <div>
+                    <label for="slot-minutes">Appointment slot (minutes)</label>
+                    <input id="slot-minutes" name="slotMinutes" type="number" min="10" max="120" value="30" required />
+                </div>
+            </div>
+            <label class="checkbox-label" id="doctor-active-row" hidden>
+                <input id="doctor-active" name="isActive" type="checkbox" checked />
+                Active (accepting appointments)
+            </label>
             <fieldset>
                 <legend>Weekly availability</legend>
                 <p class="muted">Set clinic local times. Ranges on the same day cannot overlap.</p>

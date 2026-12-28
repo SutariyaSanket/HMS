@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Patient dashboard · Sanjeevani Hospital</title>
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="stylesheet" href="/css/style.css" />
+    <link rel="stylesheet" href="/css/hospital-carousel.css" />
+    <link rel="stylesheet" href="/css/patient-dashboard.css" />
+    <script defer src="/js/api.js"></script>
+    <script defer src="/js/nav.js"></script>
+    <script defer src="/js/hospital-slides.js"></script>
+    <script defer src="/js/hospital-carousel.js"></script>
+    <script defer src="/js/patient-dashboard.js"></script>
+</head>
+<body class="patient-dashboard">
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    <div id="app-nav"></div>
+    <main id="main-content" class="page">
+        <p id="dashboard-message" class="state" role="status">Loading your dashboard…</p>
+        <div id="patient-overview" hidden>
+            <header class="patient-welcome">
+                <div>
+                    <h1 id="patient-greeting">Welcome</h1>
+                    <p id="patient-identity" class="muted"></p>
+                </div>
+                <a href="/pages/doctors.html">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+                    Find a doctor
+                </a>
+            </header>
+
+            <nav class="patient-shortcuts" aria-label="Patient services">
+                <a href="/pages/book-appointment.html">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-9 3v5m-2.5-2.5h5"/></svg>
+                    Book appointment
+                </a>
+                <a href="/pages/appointments.html">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
+                    My appointments
+                </a>
+                <a href="/pages/patient-history.html">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm9 0v5h5M7 14h2l2-3 2 6 2-3h6"/></svg>
+                    Medical history
+                </a>
+                <a href="/pages/invoices.html">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16v18l-4-2-4 2-4-2-4 2V3Zm5 4h6m-6 3h6m-3-3a3 3 0 0 1-3 5l4 4"/></svg>
+                    My bills
+                </a>
+            </nav>
+
+            <section class="card next-visit-card" aria-labelledby="next-visit-heading">
+                <div class="card-header">
+                    <h2 id="next-visit-heading">Your next visit</h2>
+                    <a class="button secondary" href="/pages/book-appointment.html">Book appointment</a>
+                </div>
+                <p id="next-visit-message" class="state" role="status">Loading your next visit…</p>
+                <div id="next-visit-content" hidden>
+                    <dl class="detail-grid next-visit-grid">
+                        <dt>Doctor</dt>
+                        <dd id="next-visit-doctor"></dd>
+                        <dt>Department</dt>
+                        <dd id="next-visit-department"></dd>
+                        <dt>Date</dt>
+                        <dd id="next-visit-date"></dd>
+                        <dt>Time</dt>
+                        <dd id="next-visit-time"></dd>
+                        <dt>Booking reference</dt>
+                        <dd id="next-visit-reference"></dd>
+                        <dt>Queue token</dt>
+                        <dd id="next-visit-token"></dd>
+                        <dt>Status</dt>
+                        <dd id="next-visit-status"></dd>
+                        <dt>Reason</dt>
+                        <dd id="next-visit-reason"></dd>
+                    </dl>
+                    <div id="next-visit-actions" class="actions-row"></div>
+                </div>
+            </section>
+
+            <section class="patient-facilities">
+                <h2 id="facilities-heading">Explore Our Hospital Facilities</h2>
+                <div id="patient-banners" class="hero" role="region" aria-labelledby="facilities-heading"
+                     data-carousel="PatientDashboard" data-image-only data-defer></div>
+            </section>
+
+            <section class="patient-visits" aria-labelledby="visits-heading">
+                <div class="visits-header">
+                    <h2 id="visits-heading">Upcoming appointments</h2>
+                    <a href="/pages/appointments.html" aria-label="View all appointments">View all
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+                    </a>
+                </div>
+                <p id="visits-message" class="state" role="status">Loading appointments…</p>
+                <ul id="upcoming-visits" class="visit-list" hidden></ul>
+            </section>
+
+            <div class="patient-columns">
+                <section class="card" aria-labelledby="documents-heading">
+                    <div class="card-header">
+                        <h2 id="documents-heading">Released visit summaries</h2>
+                        <a class="link-button" href="/pages/patient-history.html">Full history</a>
+                    </div>
+                    <p id="documents-message" class="state" role="status">Loading summaries…</p>
+                    <div id="summaries-list" class="document-list" hidden></div>
+                    <div id="reports-block">
+                        <h3>Published reports</h3>
+                        <p id="reports-message" class="state" role="status">Loading reports…</p>
+                        <ul id="reports-list" class="document-list" hidden></ul>
+                    </div>
+                </section>
+
+                <section class="card" aria-labelledby="profile-heading">
+                    <div class="card-header">
+                        <h2 id="profile-heading">Profile</h2>
+                        <a class="link-button" href="/pages/patient-detail.html?me=1">Update contact</a>
+                    </div>
+                    <dl class="detail-grid">
+                        <dt>UHID</dt>
+                        <dd id="profile-uhid"></dd>
+                        <dt>Phone</dt>
+                        <dd id="profile-phone"></dd>
+                        <dt>Address</dt>
+                        <dd id="profile-address"></dd>
+                        <dt>Blood group</dt>
+                        <dd id="profile-blood-group"></dd>
+                        <dt>Allergies</dt>
+                        <dd id="profile-allergies"></dd>
+                        <dt>Emergency contact</dt>
+                        <dd id="profile-emergency"></dd>
+                    </dl>
+                </section>
+            </div>
+
+            <section class="card" aria-labelledby="bills-heading">
+                <div class="card-header">
+                    <h2 id="bills-heading">Bills &amp; receipts</h2>
+                    <a class="link-button" href="/pages/invoices.html">All bills</a>
+                </div>
+                <p id="bills-message" class="state" role="status">Loading bills…</p>
+                <div class="bills-grid">
+                    <div>
+                        <h3>Unpaid bills</h3>
+                        <ul id="unpaid-bills" class="document-list" hidden></ul>
+                        <p id="unpaid-empty" class="empty-state" hidden>No unpaid bills.</p>
+                    </div>
+                    <div>
+                        <h3>Paid receipts</h3>
+                        <ul id="paid-receipts" class="document-list" hidden></ul>
+                        <p id="paid-empty" class="empty-state" hidden>No paid receipts yet.</p>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+</body>
+</html>

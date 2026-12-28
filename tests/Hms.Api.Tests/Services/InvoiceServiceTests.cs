@@ -225,6 +225,21 @@ public class InvoiceServiceTests
     }
 
     [Fact]
+    public async Task PayAsync_IdenticalRetryReturnsSameReceiptWithoutSecondWrite()
+    {
+        var invoice = ExistingInvoice(totalAmount: 500m);
+        _invoices.Setup(repository => repository.FindByIdAsync(InvoiceId)).ReturnsAsync(invoice);
+        var service = CreateService();
+        var request = new PayInvoiceRequest { PaymentMethod = PaymentMethods.Cash };
+        var first = await service.PayAsync(Staff(), InvoiceId, request);
+        var second = await service.PayAsync(Staff(), InvoiceId, request);
+        Assert.Equal(500m, second.TotalAmount);
+        Assert.Equal(first.Id, second.Id);
+        Assert.Equal(first.PaidAt, second.PaidAt);
+        _invoices.Verify(repository => repository.UpdateAsync(It.IsAny<Invoice>()), Times.Once);
+    }
+
+    [Fact]
     public async Task PayAsync_SecondPaymentReturnsConflict()
     {
         var invoice = ExistingInvoice();

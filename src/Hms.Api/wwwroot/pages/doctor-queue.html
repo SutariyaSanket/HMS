@@ -14,7 +14,7 @@
         <div class="page-header">
             <div class="page-title">
                 <h1>Today's Queue</h1>
-                <p class="page-subtitle muted">Patients ordered by token. Call next, consult and complete.</p>
+                <p class="page-subtitle muted">Patients ordered by token. Call next, document the consultation and sign.</p>
             </div>
             <div class="actions-row">
                 <button id="call-next" type="button" class="button">Call next patient</button>
@@ -50,18 +50,40 @@
                 <span id="consultation-summary" class="muted"></span>
             </div>
             <p id="vitals-summary" class="muted"></p>
+            <p id="consultation-meta" class="muted"></p>
+
+            <section id="consultation-history" class="card-inner" aria-labelledby="history-panel-heading" hidden>
+                <h3 id="history-panel-heading">Patient history &amp; reports</h3>
+                <div id="consultation-history-body"></div>
+            </section>
+
             <form id="consultation-form" novalidate>
                 <label for="chiefComplaint">Chief complaint</label>
-                <textarea id="chiefComplaint" rows="2" maxlength="2000" required></textarea>
+                <textarea id="chiefComplaint" rows="2" maxlength="1000"></textarea>
+
+                <label for="findings">Findings</label>
+                <textarea id="findings" rows="3" maxlength="4000"></textarea>
 
                 <label for="diagnosis">Diagnosis</label>
-                <textarea id="diagnosis" rows="2" maxlength="2000" required></textarea>
+                <textarea id="diagnosis" rows="2" maxlength="2000"></textarea>
 
-                <label for="advice">Advice</label>
-                <textarea id="advice" rows="2" maxlength="2000"></textarea>
+                <p class="muted">Internal notes are private to the clinical team and are not included in the patient summary.</p>
+                <label for="notes">Internal notes (private)</label>
+                <textarea id="notes" rows="2" maxlength="4000"></textarea>
 
-                <label for="followUpDate">Follow-up date</label>
-                <input id="followUpDate" type="date" />
+                <label for="advice">Advice / treatment plan (shown in patient summary)</label>
+                <textarea id="advice" rows="2" maxlength="4000"></textarea>
+
+                <div class="field-row">
+                    <div>
+                        <label for="followUpDate">Follow-up date</label>
+                        <input id="followUpDate" type="date" />
+                    </div>
+                    <div>
+                        <label for="investigations">Investigations requested (one per line)</label>
+                        <textarea id="investigations" rows="2" maxlength="1000"></textarea>
+                    </div>
+                </div>
 
                 <fieldset>
                     <legend>Prescription</legend>
@@ -75,10 +97,23 @@
                 <p id="consultation-status" class="state" role="status" hidden></p>
 
                 <div class="actions-row">
-                    <button type="submit" id="save-consultation" class="button">Save consultation</button>
-                    <button type="button" id="complete-appointment" class="button secondary" hidden>Mark complete</button>
+                    <button type="submit" id="save-consultation" class="button secondary">Save draft</button>
+                    <button type="button" id="sign-consultation" class="button">Sign &amp; complete</button>
+                    <button type="button" id="print-summary" class="button secondary" hidden>Print patient summary</button>
                 </div>
             </form>
+
+            <section id="amendments-section" class="card-inner" aria-labelledby="amendments-heading" hidden>
+                <h3 id="amendments-heading">Signed consultation amendments</h3>
+                <p class="muted">Signed content is preserved. Add an attributable amendment to correct or add information.</p>
+                <ul id="amendments-list" class="document-list"></ul>
+                <label for="amendment-text">Amendment note</label>
+                <textarea id="amendment-text" rows="2" maxlength="2000"></textarea>
+                <p id="amendment-error" class="form-error" role="alert" hidden></p>
+                <div class="actions-row">
+                    <button type="button" id="add-amendment" class="button secondary">Add amendment</button>
+                </div>
+            </section>
         </section>
     </main>
     <script src="/js/api.js"></script>

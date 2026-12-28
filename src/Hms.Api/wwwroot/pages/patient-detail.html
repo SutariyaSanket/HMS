@@ -25,6 +25,9 @@
                 <dt>Name</dt>
                 <dd id="detail-name"></dd>
 
+                <dt>UHID</dt>
+                <dd id="detail-uhid"></dd>
+
                 <dt>Linked account</dt>
                 <dd id="detail-userId"></dd>
 
@@ -43,11 +46,57 @@
                 <dt>Blood group</dt>
                 <dd id="detail-bloodGroup"></dd>
 
+                <dt>Allergies</dt>
+                <dd id="detail-allergies"></dd>
+
                 <dt>Emergency contact</dt>
                 <dd id="detail-emergencyContact"></dd>
+
+                <dt>Registered on</dt>
+                <dd id="detail-registeredOn"></dd>
             </dl>
 
             <div id="detail-actions" class="actions-row"></div>
+        </section>
+
+        <section id="registration-code-card" class="card" hidden>
+            <h2>Portal registration code</h2>
+            <p class="muted">Give this code privately to the verified patient. It expires in 15 minutes. Do not put it in a URL.</p>
+            <p><strong id="registration-code-value" class="registration-code"></strong></p>
+            <p id="registration-code-expiry" class="muted"></p>
+            <p id="registration-code-error" class="form-error" role="alert" hidden></p>
+            <div class="actions-row">
+                <button id="registration-code-copy" type="button" class="button secondary">Copy code</button>
+                <button id="registration-code-hide" type="button" class="button secondary">Hide code</button>
+            </div>
+        </section>
+
+        <section id="profile-edit-card" class="card" hidden>
+            <h2>Update contact details</h2>
+            <p class="muted">You can update your phone, address and emergency contact.</p>
+            <form id="profile-edit-form" novalidate>
+                <label for="profile-phone">Phone</label>
+                <input id="profile-phone" name="phone" type="tel" required maxlength="20" />
+
+                <label for="profile-address">Address</label>
+                <input id="profile-address" name="address" type="text" maxlength="300" />
+
+                <div class="field-row">
+                    <div>
+                        <label for="profile-emergency-name">Emergency contact name</label>
+                        <input id="profile-emergency-name" name="emergencyName" type="text" maxlength="120" />
+                    </div>
+                    <div>
+                        <label for="profile-emergency-phone">Emergency contact phone</label>
+                        <input id="profile-emergency-phone" name="emergencyPhone" type="tel" maxlength="20" />
+                    </div>
+                </div>
+                <p id="profile-edit-error" class="form-error" role="alert" hidden></p>
+                <div class="actions-row">
+                    <button type="submit" id="profile-save" class="button">Save contact details</button>
+                    <button type="button" id="profile-cancel" class="button secondary">Cancel</button>
+                </div>
+            </form>
         </section>
     </main>
 

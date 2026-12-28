@@ -211,7 +211,7 @@ async function retryPrescription() {
 async function initRecordForm() {
     const form = document.getElementById('record-form');
 
-    if (!form || !requireAuth()) {
+    if (!form || !(await requireAuth())) {
         return;
     }
 

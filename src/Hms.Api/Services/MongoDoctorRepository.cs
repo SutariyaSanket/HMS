@@ -87,7 +87,7 @@ public class MongoDoctorRepository : IDoctorRepository
 
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var pattern = new BsonRegularExpression(search.Trim(), "i");
+            var pattern = new BsonRegularExpression(System.Text.RegularExpressions.Regex.Escape(search.Trim()), "i");
             filters.Add(Builders<Doctor>.Filter.Or(
                 Builders<Doctor>.Filter.Regex(doctor => doctor.Specialization, pattern),
                 Builders<Doctor>.Filter.Regex(doctor => doctor.Qualification, pattern),

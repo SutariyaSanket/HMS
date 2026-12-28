@@ -281,6 +281,8 @@ public class PatientServiceTests
     [Fact]
     public async Task CreateAsync_StoresWalkInPatientWithoutUserId()
     {
+        _repository.Setup(repository => repository.PossibleDuplicateAsync("9812345678", It.IsAny<DateTime>()))
+            .ReturnsAsync(false);
         _repository
             .Setup(repository => repository.InsertAsync(It.IsAny<Patient>()))
             .Returns(Task.CompletedTask);

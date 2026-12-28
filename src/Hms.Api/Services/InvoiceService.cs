@@ -18,23 +18,26 @@ public class InvoiceService
     private readonly IPatientRepository _patients;
     private readonly IAppointmentRepository _appointments;
     private readonly TimeProvider _timeProvider;
+    private readonly SlotService? _slots;
 
     public InvoiceService(
         IInvoiceRepository invoices,
         IPatientRepository patients,
         IAppointmentRepository appointments,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider, SlotService? slots = null)
     {
         _invoices = invoices;
         _patients = patients;
         _appointments = appointments;
         _timeProvider = timeProvider;
+        _slots = slots;
     }
 
     public async Task<PagedResult<InvoiceDto>> ListAsync(
         CurrentUser current,
         int page,
-        int pageSize)
+        int pageSize, string? appointmentId = null, string? status = null, string? date = null,
+        string? paidDate = null)
     {
         string? patientId;
 
@@ -55,8 +58,24 @@ public class InvoiceService
         page = Math.Max(page, 1);
         pageSize = Math.Clamp(pageSize, 1, Paging.MaxPageSize);
 
-        var total = await _invoices.CountAsync(patientId);
-        var invoices = await _invoices.ListAsync(patientId, (page - 1) * pageSize, pageSize);
+        long total;
+        List<Invoice> invoices;
+        if (appointmentId != null || status != null || date != null || paidDate != null)
+        {
+            if (status is not (null or InvoiceStatuses.Unpaid or InvoiceStatuses.Paid or InvoiceStatuses.Cancelled))
+                throw ApiException.Validation("Unknown invoice status.");
+            if (appointmentId != null) EnsureValidId(appointmentId);
+            DateTime? from = null, to = null, paidFrom = null, paidTo = null;
+            if (paidDate != null) (paidFrom, paidTo) = _slots!.ParseDay(paidDate);
+            if (date != null) (from, to) = _slots!.ParseDay(date);
+            (invoices, total) = await _invoices.SearchAsync(patientId, appointmentId, status,
+                from, to, paidFrom, paidTo, (page - 1) * pageSize, pageSize);
+        }
+        else
+        {
+            total = await _invoices.CountAsync(patientId);
+            invoices = await _invoices.ListAsync(patientId, (page - 1) * pageSize, pageSize);
+        }
         var items = new List<InvoiceDto>();
 
         foreach (var invoice in invoices)
@@ -142,6 +161,8 @@ public class InvoiceService
         var items = BuildItems(request.Items);
         var (subtotal, taxAmount, totalAmount) = ComputeTotals(items, request.TaxPercent);
 
+        if (invoice.AppointmentId != null && invoice.AppointmentId != appointmentId)
+            throw ApiException.Conflict("A visit bill cannot be detached or reassigned.");
         invoice.PatientId = patient.Id;
         invoice.AppointmentId = appointmentId;
         invoice.Items = items;
@@ -165,11 +186,6 @@ public class InvoiceService
         var invoice = await _invoices.FindByIdAsync(id)
             ?? throw ApiException.NotFound("Invoice not found.");
 
-        if (invoice.Status != InvoiceStatuses.Unpaid)
-        {
-            throw ApiException.Conflict("Only unpaid invoices can be paid.");
-        }
-
         var paymentMethod = request.PaymentMethod?.Trim() ?? string.Empty;
 
         if (!KnownPaymentMethods.Contains(paymentMethod))
@@ -177,13 +193,8 @@ public class InvoiceService
             throw ApiException.Validation("Payment method must be Cash, Card, or UPI.");
         }
 
-        invoice.Status = InvoiceStatuses.Paid;
-        invoice.PaymentMethod = paymentMethod;
-        invoice.PaidAt = _timeProvider.GetUtcNow().UtcDateTime;
-
-        await _invoices.UpdateAsync(invoice);
-
-        return await ToDtoAsync(invoice);
+        var paid = await VisitBilling.SettleAsync(invoice, paymentMethod, _invoices, _timeProvider);
+        return await ToDtoAsync(paid);
     }
 
     public async Task<InvoiceDto> CancelAsync(CurrentUser current, string id)
@@ -219,6 +230,8 @@ public class InvoiceService
             throw ApiException.Conflict("Paid or cancelled invoices cannot be deleted.");
         }
 
+        if (invoice.AppointmentId != null)
+            throw ApiException.Conflict("Cancel linked bills to retain the billing history.");
         var deleted = await _invoices.DeleteAsync(id);
 
         if (!deleted)
@@ -252,9 +265,9 @@ public class InvoiceService
 
     private static List<InvoiceItem> BuildItems(List<InvoiceItemRequest> requestedItems)
     {
-        if (requestedItems is null || requestedItems.Count == 0)
+        if (requestedItems is null || requestedItems.Count == 0 || requestedItems.Count > 500 || requestedItems.Any(x => x == null))
         {
-            throw ApiException.Validation("At least one invoice item is required.");
+            throw ApiException.Validation("Provide between 1 and 500 invoice items.");
         }
 
         return requestedItems.Select(item =>
@@ -271,6 +284,8 @@ public class InvoiceService
                 throw ApiException.Validation("Item quantity must be greater than 0.");
             }
 
+            if (item.UnitPrice > 1000000000000m || item.Quantity > 1000000)
+                throw ApiException.Validation("Invoice line amount is out of range.");
             if (item.UnitPrice < 0)
             {
                 throw ApiException.Validation("Item unit price cannot be negative.");

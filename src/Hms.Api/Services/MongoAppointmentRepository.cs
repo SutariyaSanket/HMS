@@ -77,7 +77,7 @@ public class MongoAppointmentRepository : IAppointmentRepository
             Builders<Appointment>.Filter.Eq(appointment => appointment.PatientId, patientId),
             Builders<Appointment>.Filter.In(
                 appointment => appointment.Status,
-                new[] { AppointmentStatuses.Scheduled, AppointmentStatuses.Completed }));
+                new[] { AppointmentStatuses.Scheduled, AppointmentStatuses.CheckedIn, AppointmentStatuses.InConsultation, AppointmentStatuses.Completed }));
 
         var count = await _appointments.CountDocumentsAsync(
             filter,
@@ -129,6 +129,7 @@ public class MongoAppointmentRepository : IAppointmentRepository
         {
             Builders<Appointment>.Filter.Eq(appointment => appointment.DoctorId, doctorId),
             Builders<Appointment>.Filter.Gte(appointment => appointment.StartTime, fromUtc),
+            Builders<Appointment>.Filter.Ne(appointment => appointment.NeedsReschedule, true),
             Builders<Appointment>.Filter.In(
                 appointment => appointment.Status,
                 new[]
@@ -147,6 +148,7 @@ public class MongoAppointmentRepository : IAppointmentRepository
         }
 
         var update = Builders<Appointment>.Update
+            .Inc(appointment => appointment.Revision, 1)
             .Set(appointment => appointment.NeedsReschedule, true)
             .Set(appointment => appointment.UpdatedAt, DateTime.UtcNow);
 
@@ -199,13 +201,36 @@ public class MongoAppointmentRepository : IAppointmentRepository
         return _appointments.InsertOneAsync(appointment);
     }
 
-    public Task UpdateAsync(Appointment appointment)
+    public async Task UpdateAsync(Appointment appointment)
     {
+        var revision = appointment.Revision;
+        var filter = Builders<Appointment>.Filter;
+        var expected = filter.Eq(x => x.Revision, revision);
+        if (revision == 0) expected |= filter.Exists(x => x.Revision, false);
         appointment.UpdatedAt = DateTime.UtcNow;
+        appointment.Revision++;
+        var result = await _appointments.ReplaceOneAsync(filter.Eq(x => x.Id, appointment.Id) & expected, appointment);
+        if (result.MatchedCount == 0)
+            throw Middleware.ApiException.Conflict("The appointment changed. Refresh before retrying.");
+    }
 
-        return _appointments.ReplaceOneAsync(
-            existing => existing.Id == appointment.Id,
-            appointment);
+    public async Task<(List<Appointment> Items, long Total)> SearchAsync(string? doctorId, string? patientId,
+        DateTime? fromUtc, DateTime? toUtc, string? status, string? search,
+        List<string> matches, bool? needsReschedule, int skip, int limit)
+    {
+        var filter = BuildFilter(doctorId, patientId, fromUtc, toUtc, status);
+        var f = Builders<Appointment>.Filter;
+        if (needsReschedule.HasValue) filter &= f.Eq(x => x.NeedsReschedule, needsReschedule.Value);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var match = f.In(x => x.PatientId, matches);
+            if (ObjectId.TryParse(search, out _))
+                match |= f.Eq(x => x.Id, search) | f.Eq(x => x.PatientId, search);
+            filter &= match;
+        }
+        var items = await _appointments.Find(filter).SortBy(x => x.StartTime).ThenBy(x => x.Id)
+            .Skip(skip).Limit(limit).ToListAsync();
+        return (items, await _appointments.CountDocumentsAsync(filter));
     }
 
     private static FilterDefinition<Appointment> BuildFilter(

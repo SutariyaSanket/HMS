@@ -68,14 +68,17 @@ public class SlotService
     /// Returns every generated slot for the date with its availability state:
     /// Available, Booked, Past, or Blocked.
     /// </summary>
-    public async Task<List<SlotDto>> GetSlotsAsync(Doctor doctor, DateOnly date)
+    public async Task<List<SlotDto>> GetSlotsAsync(Doctor doctor, DateOnly date, string? movingVisitId = null)
     {
         var isBlocked = await IsBlockedDayAsync(doctor, date);
         var (fromUtc, toUtc) = GetUtcDayRange(date);
         var booked = await _appointments.GetByDoctorAndRangeAsync(doctor.Id, fromUtc, toUtc);
+        // The original time remains occupied until the move succeeds. A move
+        // within the same session does not require a second capacity place.
+        var counted = movingVisitId is null ? booked : booked.Where(x => x.Id != movingVisitId).ToList();
         var fullSessions = isBlocked
             ? new List<(DateTime StartUtc, DateTime EndUtc)>()
-            : await GetFullSessionsAsync(doctor, date, fromUtc, toUtc, booked);
+            : await GetFullSessionsAsync(doctor, date, fromUtc, toUtc, counted);
         var now = EnsureUtc(_timeProvider.GetUtcNow().UtcDateTime);
 
         var slots = new List<SlotDto>();
@@ -92,6 +95,11 @@ public class SlotService
             else if (booked.Any(appointment => Overlaps(slot.StartTime, slot.EndTime, appointment)))
             {
                 status = "Booked";
+            }
+            else if (slot.StartTime < now.AddMinutes(30) || slot.StartTime > now.AddDays(30))
+            {
+                status = "Blocked";
+                reason = "Book between 30 minutes and 30 days in advance.";
             }
             else if (isBlocked)
             {
@@ -174,6 +182,7 @@ public class SlotService
 
     private async Task<bool> IsBlockedDayAsync(Doctor doctor, DateOnly date)
     {
+        if (!doctor.IsActive) return true;
         var departmentCode = doctor.DepartmentCode;
         var isEmergency = string.Equals(departmentCode, "EMR", StringComparison.OrdinalIgnoreCase);
 
@@ -218,10 +227,22 @@ public class SlotService
         return DateOnly.FromDateTime(clinicLocal);
     }
 
-    /// <summary>
-    /// Checks whether a UTC interval exactly matches a slot generated from the
-    /// doctor's availability, slot length, and the clinic time zone.
-    /// </summary>
+    public string ClinicTime(DateTime utc) =>
+        $"{TimeZoneInfo.ConvertTimeFromUtc(EnsureUtc(utc), _timeZone):yyyy-MM-dd HH:mm} ({_timeZone.Id})";
+
+    public (DateTime From, DateTime To) ParseDay(string date)
+    {
+        if (!DateOnly.TryParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)
+            || day.Year is < 1900 or > 9998)
+            throw Middleware.ApiException.Validation("Enter a day in yyyy-MM-dd format.");
+        return GetUtcDayRange(day);
+    }
+
+    public DateTime SlotEnd(Doctor doctor, DateTime startUtc) =>
+        EnumerateSlots(doctor, GetClinicDate(startUtc), _timeZone)
+            .FirstOrDefault(s => s.StartTime == startUtc)?.EndTime
+            ?? startUtc.AddMinutes(Math.Clamp(doctor.SlotMinutes, 5, 120));
+
     public bool IsWithinAvailability(Doctor doctor, DateTime startUtc, DateTime endUtc) =>
         IsWithinAvailability(doctor, startUtc, endUtc, _timeZone);
 
@@ -309,12 +330,12 @@ public class SlotService
         TimeZoneInfo timeZone)
     {
         var dayOfWeek = (int)date.DayOfWeek;
-        var slotMinutes = Math.Clamp(doctor.SlotMinutes, 10, 120);
         var windows = doctor.Availability
             .Where(window => window.DayOfWeek == dayOfWeek);
 
         foreach (var window in windows)
         {
+            var slotMinutes = Math.Clamp(window.SlotMinutes ?? doctor.SlotMinutes, 5, 120);
             var windowStartLocal = date.ToDateTime(ParseTime(window.StartTime));
             var windowEndLocal = date.ToDateTime(ParseTime(window.EndTime));
             var cursor = windowStartLocal;

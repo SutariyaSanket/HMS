@@ -2082,7 +2082,19 @@ body {
 .section-grid {
     display: grid;
     gap: 18px;
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+}
+
+.section-grid > .card,
+.section-grid form,
+.section-grid select {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.section-grid select {
+    width: 100%;
+    text-overflow: ellipsis;
 }
 
 .queue-token {
@@ -2109,3 +2121,59 @@ body {
 .status-completed { background: var(--success-bg); color: var(--success); }
 .status-cancelled, .status-noshow { background: var(--danger-bg); color: var(--danger); }
 .status-rescheduled { background: var(--warning-bg); color: var(--warning); }
+
+/* Workflow filters, linked metrics and report release */
+.filter-toolbar {
+    align-items: flex-end;
+}
+
+.filter-toolbar > div {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 160px;
+}
+
+.filter-toolbar input,
+.filter-toolbar select {
+    margin-top: 0;
+}
+
+.operations-header {
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 12px;
+}
+
+.operations-header p {
+    margin: 0;
+}
+
+.stat-tile.metric-link {
+    color: inherit;
+    text-decoration: none;
+}
+
+.stat-tile.metric-link:hover,
+.stat-tile.metric-link:focus-visible {
+    background: var(--surface-hover);
+    box-shadow: var(--shadow);
+}
+
+.metric-detail {
+    margin: 0;
+    font-size: 0.75rem;
+}
+
+.report-result-cell {
+    max-width: 360px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.registration-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 1.05rem;
+    letter-spacing: 0.04em;
+    overflow-wrap: anywhere;
+}

@@ -82,6 +82,20 @@ public class UserServiceTests
         Assert.Equal("rohan@example.com", found!.Email);
     }
 
+    [Fact]
+    public async Task LastAdminIsProtectedAndRetiredSessionsStayInvalid()
+    {
+        var service = CreateService();
+        var first = await service.CreateAsync("first@example.invalid", Guid.NewGuid().ToString(), "One", Roles.Admin);
+        var conflict = await Assert.ThrowsAsync<ApiException>(() => service.SetActiveAsync(first.Id, false));
+        Assert.Equal(409, conflict.StatusCode);
+        Assert.True(first.IsActive);
+        await service.CreateAsync("second@example.invalid", Guid.NewGuid().ToString(), "Two", Roles.Admin);
+        await service.SetActiveAsync(first.Id, false);
+        await service.SetActiveAsync(first.Id, true);
+        Assert.Equal(1, first.SessionVersion);
+    }
+
     private sealed class FakeUserRepository : IUserRepository
     {
         private readonly List<User> _users = new();
@@ -97,6 +111,9 @@ public class UserServiceTests
 
         public Task<long> CountAsync(string? search) =>
             Task.FromResult((long)_users.Count);
+
+        public Task<long> CountActiveAdminsAsync() =>
+            Task.FromResult(_users.LongCount(x => x.Role == Roles.Admin && x.IsActive));
 
         public Task InsertAsync(User user)
         {

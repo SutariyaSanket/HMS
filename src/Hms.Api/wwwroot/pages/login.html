@@ -3,34 +3,80 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Sign in · Sanjeevani Hospital</title>
+    <title>Patient Login · Sanjeevani Hospital</title>
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="stylesheet" href="/css/style.css" />
+    <link rel="stylesheet" href="/css/hospital-carousel.css" />
+    <link rel="stylesheet" href="/css/login-showcase.css" />
+    <link rel="stylesheet" href="/css/login.css" />
+    <script defer src="/js/api.js"></script>
+    <script defer src="/js/auth.js"></script>
+    <script defer src="/js/login.js"></script>
+    <script defer src="/js/hospital-slides.js"></script>
+    <script defer src="/js/hospital-carousel.js"></script>
 </head>
-<body class="auth-body">
-    <main class="auth-card">
-        <img class="auth-logo" src="/img/logo.png" alt="Sanjeevani Hospital logo" />
-        <h1>Sanjeevani Hospital</h1>
-        <p class="page-subtitle auth-subtitle">Sign in to continue.</p>
+<body class="login-page">
+    <a href="#email" class="skip-link">Skip to sign in</a>
+    <main class="login-layout">
+        <div class="login-showcase">
+            <a class="home-link" href="/">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+                Hospital home
+            </a>
+            <section class="hero" data-carousel="PatientLogin" data-self-link="#email" aria-label="Hospital highlights"></section>
+            <svg class="pulse" viewBox="0 0 800 132" fill="none" aria-hidden="true">
+                <path d="M0 80h75l11-12 11 12h21l14-44 14 73 14-104 13 93 11-18h25l9-9 8 9h574"/>
+            </svg>
+        </div>
 
-        <form id="login-form" novalidate>
-            <label for="email">Email</label>
-            <input id="email" name="email" type="email" autocomplete="username" required />
+        <section class="login-panel" aria-labelledby="login-heading">
+            <div class="login-content">
+                <div class="login-title">
+                    <img class="auth-logo" src="/img/logo.png" width="640" height="426" alt="Sanjeevani Hospital" />
+                    <h1 id="login-heading">Patient Login</h1>
+                </div>
+                <p class="auth-subtitle">Access your appointments and records.</p>
 
-            <label for="password">Password</label>
-            <input id="password" name="password" type="password" autocomplete="current-password" required />
+                <nav class="portal-links" aria-label="Choose login">
+                    <a href="/pages/login.html?portal=patient" data-portal="patient" aria-current="page">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></svg>
+                        Patient
+                    </a>
+                    <a href="/pages/login.html?portal=admin" data-portal="admin">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3 8 8 11 5-3 8-6 8-11V5zM8.5 12l2.5 2.5 4.5-5"/></svg>
+                        Admin
+                    </a>
+                </nav>
 
-            <p id="form-error" class="form-error" role="alert" hidden></p>
+                <form id="login-form" method="post" novalidate>
+                    <div class="login-field">
+                        <label for="email">Email address</label>
+                        <div class="input-wrap">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg>
+                            <input id="email" name="email" type="email" placeholder="you@example.com" autocomplete="username" required />
+                        </div>
+                    </div>
+                    <div class="login-field">
+                        <label for="password">Password</label>
+                        <div class="input-wrap">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v3"/></svg>
+                            <input id="password" name="password" type="password" placeholder="Enter your password" autocomplete="current-password" required />
+                            <button type="button" class="reveal-password" aria-controls="password" aria-label="Show password">
+                                <svg viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d="M2 12s3.75-7 10-7 10 7 10 7-3.75 7-10 7S2 12 2 12Z"/>
+                                    <circle cx="12" cy="12" r="3"/>
+                                    <path class="eye-slash" d="M3 3l18 18"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                    <p id="form-error" class="form-error" role="alert" hidden></p>
+                    <button type="submit" class="button auth-submit">Sign in</button>
+                </form>
 
-            <button type="submit" class="button auth-submit">Sign in</button>
-        </form>
-
-        <p class="muted auth-footer">
-            No account yet? <a href="/pages/register.html">Register as a patient</a>.
-        </p>
+                <p class="auth-footer">New patient? <a href="/pages/register.html">Create an account</a></p>
+            </div>
+        </section>
     </main>
-
-    <script src="/js/api.js"></script>
-    <script src="/js/auth.js"></script>
 </body>
 </html>

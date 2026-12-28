@@ -20,6 +20,10 @@ public interface IAppointmentRepository
         int skip,
         int limit);
 
+    Task<(List<Appointment> Items, long Total)> SearchAsync(string? doctorId, string? patientId,
+        DateTime? fromUtc, DateTime? toUtc, string? status, string? search,
+        List<string> matches, bool? needsReschedule, int skip, int limit);
+
     Task<long> CountAsync(
         string? doctorId,
         string? patientId,

@@ -7,10 +7,12 @@ namespace Hms.Api.Services;
 public class MongoPatientRepository : IPatientRepository
 {
     private readonly IMongoCollection<Patient> _patients;
+    private readonly IMongoCollection<Appointment> _visits;
 
     public MongoPatientRepository(IMongoDatabase database)
     {
         _patients = database.GetCollection<Patient>(CollectionNames.Patients);
+        _visits = database.GetCollection<Appointment>(CollectionNames.Appointments);
     }
 
     public Task<Patient?> FindByIdAsync(string id)
@@ -53,6 +55,19 @@ public class MongoPatientRepository : IPatientRepository
         return _patients.CountDocumentsAsync(BuildFilter(search));
     }
 
+    public Task<bool> PossibleDuplicateAsync(string phone, DateTime birthDate) =>
+        _patients.Find(x => x.Phone == phone && x.DateOfBirth == birthDate).AnyAsync();
+
+    public async Task<(List<Patient> Items, long Total)> AssignedAsync(string doctorId, string? search, int skip, int limit)
+    {
+        var ids = await _visits.Distinct(x => x.PatientId, x => x.DoctorId == doctorId &&
+            (x.Status == AppointmentStatuses.Scheduled || x.Status == AppointmentStatuses.CheckedIn ||
+             x.Status == AppointmentStatuses.InConsultation || x.Status == AppointmentStatuses.Completed)).ToListAsync();
+        var filter = BuildFilter(search) & Builders<Patient>.Filter.In(x => x.Id, ids);
+        var page = await _patients.Find(filter).SortBy(x => x.Id).Skip(skip).Limit(limit).ToListAsync();
+        return (page, await _patients.CountDocumentsAsync(filter));
+    }
+
     public Task InsertAsync(Patient patient)
     {
         return _patients.InsertOneAsync(patient);
@@ -84,7 +99,7 @@ public class MongoPatientRepository : IPatientRepository
             return Builders<Patient>.Filter.Empty;
         }
 
-        var pattern = new BsonRegularExpression(search.Trim(), "i");
+        var pattern = new BsonRegularExpression(System.Text.RegularExpressions.Regex.Escape(search.Trim()), "i");
 
         return Builders<Patient>.Filter.Or(
             Builders<Patient>.Filter.Regex(patient => patient.FullName, pattern),

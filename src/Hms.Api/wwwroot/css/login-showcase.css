@@ -1,0 +1,213 @@
+.login-showcase {
+    position: relative;
+    display: grid;
+    align-items: center;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 5rem 3%;
+    overflow: hidden;
+    background:
+        radial-gradient(ellipse at 95% 8%, #bcf1ed, transparent 55%),
+        linear-gradient(145deg, #f0fbff 10%, #d5ebff 68%, #bfedea);
+}
+
+.login-showcase::before,
+.login-showcase::after {
+    content: "";
+    position: absolute;
+    width: 115%;
+    aspect-ratio: 1;
+    border: 1px solid #ffffffd9;
+    border-radius: 50%;
+    box-shadow: 0 0 0 42px #ffffff36, 0 0 0 88px #ffffff29;
+    pointer-events: none;
+}
+
+.login-showcase::before {
+    bottom: 84%;
+    left: 32%;
+}
+
+.login-showcase::after {
+    top: 83%;
+    right: 37%;
+}
+
+.login-showcase .pulse {
+    position: absolute;
+    width: 100%;
+    height: auto;
+    bottom: 3%;
+    left: 0;
+    stroke: #10779236;
+    stroke-width: 1.5;
+    pointer-events: none;
+}
+
+.login-showcase .home-link {
+    position: absolute;
+    z-index: 1;
+    top: clamp(1rem, 4vh, 2.5rem);
+    left: 3%;
+    display: inline-flex;
+    gap: .55rem;
+    align-items: center;
+    padding-block: .5rem;
+    font-size: .93rem;
+    color: var(--navy);
+    font-weight: 600;
+}
+
+/* Reserve the tallest banner's height so the controls and form never move.
+   The frame follows the actual artwork, including the wider first slide. */
+.login-showcase .hero {
+    --corner: clamp(.875rem, 1.45vw, 1.375rem);
+    --rim: calc(var(--corner) / 3);
+    z-index: 1;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "art art art" "prev controls next";
+    align-items: center;
+    row-gap: .75rem;
+    background: transparent;
+}
+
+/* Reserve the track and control row while the deferred scripts download. */
+@media (scripting: enabled) {
+    .login-showcase .hero:not([data-initialized])::before {
+        content: "";
+        grid-area: art;
+        height: calc(50cqw + var(--rim) + 2.5rem);
+    }
+}
+
+.login-showcase .hero-track {
+    grid-area: art;
+    box-sizing: content-box;
+    padding-bottom: var(--rim);
+}
+
+.login-showcase .hero-slide picture {
+    position: absolute;
+    bottom: 0;
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    height: auto;
+    max-height: 100%;
+}
+
+.login-showcase .hero-slide picture,
+.login-showcase noscript {
+    grid-area: art;
+    padding: var(--rim);
+    border-radius: var(--corner);
+    background: white;
+    box-shadow: 0 14px 38px #0c517d1a, 0 3px 10px #0744690d;
+}
+
+.login-showcase noscript img,
+.login-showcase .hero-slide img {
+    display: block;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    max-height: 100%;
+    object-position: center;
+}
+
+/* Keep all controls in the same row, outside the image, at every width. */
+.login-showcase .arrows {
+    display: contents;
+}
+
+.login-showcase .arrows button,
+.login-showcase .hero-controls {
+    background: #ffffffed;
+    box-shadow: 0 4px 10px #094a7412;
+}
+
+.login-showcase .arrows button {
+    width: 2.5rem;
+    height: 2.5rem;
+    color: var(--navy);
+    border-radius: 50%;
+    margin-inline: .25rem;
+}
+
+.login-showcase .previous {
+    grid-area: prev;
+}
+
+.login-showcase .next {
+    grid-area: next;
+}
+
+.login-showcase .hero-controls {
+    grid-area: controls;
+    justify-self: center;
+    position: static;
+    transform: none;
+    margin: 0;
+    padding-inline: .25rem .65rem;
+    max-width: 100%;
+}
+
+.login-showcase .dots button {
+    width: clamp(1.5rem, 6cqw, 1.75rem);
+}
+
+/* Animate the indicator without changing the size of its box. */
+.login-showcase .dots button::before {
+    width: min(1.5rem, 85%);
+    clip-path: inset(0 calc(50% - .28rem) round 1rem);
+    transition: clip-path .25s, background .25s;
+}
+
+.login-showcase .dots button[aria-current]::before {
+    clip-path: inset(0 0 round 1rem);
+}
+
+@container (max-width: 370px) {
+    .login-showcase .hero-controls {
+        padding-inline: .125rem .25rem;
+    }
+
+    .login-showcase .arrows button,
+    .login-showcase .playback {
+        width: 2.25rem;
+        height: 2.25rem;
+        flex-basis: 2.25rem;
+        margin: 0;
+    }
+
+    .login-showcase .dots {
+        flex-wrap: nowrap;
+        flex: 1;
+        min-width: 0;
+    }
+
+    .login-showcase .dots button {
+        min-width: 0;
+    }
+}
+
+@media (max-width: 760px) {
+    .login-showcase {
+        padding-block: 2.65rem .8rem;
+        justify-items: center;
+    }
+
+    .login-showcase .hero {
+        width: min(100%, 34rem);
+        row-gap: .5rem;
+    }
+
+    .login-showcase .home-link {
+        top: 0;
+        min-height: 2.6rem;
+        font-size: .875rem;
+    }
+
+    .login-showcase .pulse {
+        display: none;
+    }
+}

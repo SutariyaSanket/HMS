@@ -164,6 +164,29 @@ public class SlotStatusTests
     }
 
     [Fact]
+    public async Task ReschedulingUsesOnePlaceButRetainsTheOriginalTimeUntilTheMove()
+    {
+        Book(new Appointment
+        {
+            Id = "moving", DoctorId = DoctorId, Status = AppointmentStatuses.Scheduled,
+            StartTime = Local("09:00"), EndTime = Local("09:30")
+        });
+        _schedules.Setup(repository => repository.FindAsync(DoctorId, (int)TestDate.DayOfWeek))
+            .ReturnsAsync(new DoctorSchedule
+            {
+                DoctorId = DoctorId, DayOfWeek = (int)TestDate.DayOfWeek,
+                Sessions = [new() { Start = "09:00", End = "11:00", SlotMinutes = 30, MaxPatients = 1 }]
+            });
+
+        var service = CreateService();
+        var moving = await service.GetSlotsAsync(CreateDoctor(), TestDate, "moving");
+        Assert.Equal("Booked", moving[0].Status);
+        Assert.All(moving.Skip(1), slot => Assert.Equal("Available", slot.Status));
+        var fresh = await service.GetSlotsAsync(CreateDoctor(), TestDate);
+        Assert.DoesNotContain(fresh, slot => slot.Status == "Available");
+    }
+
+    [Fact]
     public async Task GetSlotsAsync_BlocksRemainingSlots_WhenSessionCapacityReached()
     {
         Book(new Appointment
@@ -215,6 +238,38 @@ public class SlotStatusTests
 
         Assert.Equal(4, slots.Count);
         Assert.All(slots, slot => Assert.Equal("Available", slot.Status));
+    }
+
+    [Fact]
+    public void ClinicDayBoundaryIsHalfOpenAtKolkataMidnight()
+    {
+        var slots = CreateService();
+        var (start, end) = slots.GetUtcDayRange(TestDate);
+        Assert.Equal(new DateTime(2030, 1, 6, 18, 30, 0, DateTimeKind.Utc), start);
+        Assert.Equal(TestDate.AddDays(-1), slots.GetClinicDate(start.AddTicks(-1)));
+        Assert.Equal(TestDate, slots.GetClinicDate(start));
+        Assert.Equal(TestDate, slots.GetClinicDate(end.AddTicks(-1)));
+        Assert.Equal(TestDate.AddDays(1), slots.GetClinicDate(end));
+    }
+
+    [Fact]
+    public async Task AvailabilityUsesSessionDurationAndAdvanceBookingWindow()
+    {
+        var service = CreateService(new DateTimeOffset(2030, 1, 7, 3, 15, 0, TimeSpan.Zero));
+        var doctor = CreateDoctor();
+        doctor.Availability =
+        [
+            new() { DayOfWeek = 1, StartTime = "09:00", EndTime = "09:30", SlotMinutes = 15 },
+            new() { DayOfWeek = 1, StartTime = "09:30", EndTime = "10:00", SlotMinutes = 10 }
+        ];
+        var slots = await service.GetSlotsAsync(doctor, TestDate);
+        Assert.Equal(5, slots.Count);
+        Assert.Equal("Blocked", slots[0].Status);
+        Assert.Equal("Available", slots[1].Status);
+        Assert.Equal(TimeSpan.FromMinutes(10), slots[2].EndTime - slots[2].StartTime);
+        Assert.All(slots, s => Assert.Equal(s.EndTime, service.SlotEnd(doctor, s.StartTime)));
+        doctor.IsActive = false;
+        Assert.All(await service.GetSlotsAsync(doctor, TestDate), s => Assert.Equal("Blocked", s.Status));
     }
 
     private sealed class FixedTimeProvider : TimeProvider

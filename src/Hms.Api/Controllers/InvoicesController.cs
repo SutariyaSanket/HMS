@@ -22,12 +22,16 @@ public class InvoicesController : ControllerBase
     [Authorize(Roles = Roles.Admin + "," + Roles.Receptionist + "," + Roles.Patient)]
     public async Task<ActionResult<PagedResult<InvoiceDto>>> ListAsync(
         [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 20)
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? appointmentId = null,
+        [FromQuery] string? status = null,
+        [FromQuery] string? date = null,
+        [FromQuery] string? paidDate = null)
     {
         var result = await _invoiceService.ListAsync(
             CurrentUser(),
             Paging.NormalizePage(page),
-            Paging.NormalizePageSize(pageSize));
+            Paging.NormalizePageSize(pageSize), appointmentId, status, date, paidDate);
 
         return Ok(result);
     }
@@ -39,6 +43,20 @@ public class InvoicesController : ControllerBase
         var invoice = await _invoiceService.GetByIdAsync(CurrentUser(), id);
 
         return Ok(invoice);
+    }
+
+    [HttpGet("{id}/receipt")]
+    [Authorize(Roles = Roles.Admin + "," + Roles.Receptionist + "," + Roles.Patient)]
+    public async Task<IActionResult> Receipt(string id, [FromServices] SlotService slots)
+    {
+        var bill = await _invoiceService.GetByIdAsync(CurrentUser(), id);
+        if (bill.Status != InvoiceStatuses.Paid || bill.PaidAt == null)
+            throw Middleware.ApiException.Conflict("A receipt is available after payment.");
+        var lines = bill.Items.Select(x => $"{x.Description} x {x.Quantity}   INR {x.LineTotal:F2}");
+        var text = $"Sanjivani Hospital | Receipt {bill.Id}\nPatient ID {bill.PatientId}\n" +
+                   $"{slots.ClinicTime(bill.PaidAt.Value)} | {bill.PaymentMethod}\n" +
+                   string.Join("\n", lines) + $"\nTax INR {bill.TaxAmount:F2}\nPaid INR {bill.TotalAmount:F2}\nBalance INR 0.00";
+        return File(System.Text.Encoding.UTF8.GetBytes(text), "text/plain; charset=utf-8", $"receipt-{bill.Id}.txt");
     }
 
     [HttpPost]

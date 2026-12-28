@@ -1,0 +1,272 @@
+/* Patient dashboard layout. Uses the shared design tokens from style.css. */
+.patient-dashboard .page {
+    max-width: 1180px;
+}
+
+.patient-welcome {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+}
+
+.patient-welcome h1 {
+    margin: 0 0 4px;
+    font-size: clamp(1.5rem, 2.6vw, 2rem);
+}
+
+.patient-welcome a {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    border-radius: 999px;
+    background: var(--primary, #215d4a);
+    color: #fff;
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.patient-welcome a svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+}
+
+.patient-shortcuts {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.patient-shortcuts a {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px;
+    border-radius: 14px;
+    border: 1px solid var(--border, #dde5df);
+    background: var(--surface, #fff);
+    color: var(--text, #16334d);
+    text-decoration: none;
+    font-weight: 600;
+    line-height: 1.25;
+}
+
+.patient-shortcuts a:hover,
+.patient-shortcuts a:focus-visible {
+    border-color: var(--primary, #215d4a);
+    outline: 2px solid transparent;
+}
+
+.patient-shortcuts svg {
+    flex: 0 0 auto;
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.patient-dashboard .card {
+    margin-bottom: 18px;
+}
+
+.next-visit-card {
+    border-left: 5px solid var(--primary, #215d4a);
+}
+
+.next-visit-grid {
+    margin: 12px 0 16px;
+}
+
+.patient-facilities {
+    margin: 18px 0 22px;
+}
+
+.patient-facilities h2 {
+    margin: 0 0 10px;
+    font-size: 1.25rem;
+}
+
+.patient-facilities .hero {
+    border-radius: 16px;
+    overflow: hidden;
+}
+
+.patient-visits {
+    margin-bottom: 20px;
+}
+
+.visits-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 8px;
+}
+
+.visits-header h2 {
+    margin: 0;
+}
+
+.visits-header a {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--primary, #215d4a);
+    font-weight: 600;
+}
+
+.visits-header svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+}
+
+.visit-list,
+.document-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 10px;
+}
+
+.visit-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+    padding: 14px 16px;
+    border: 1px solid var(--border, #dde5df);
+    border-radius: 14px;
+    background: var(--surface, #fff);
+}
+
+.visit-item-main {
+    min-width: 220px;
+}
+
+.visit-item-main strong {
+    display: block;
+    margin-bottom: 2px;
+}
+
+.visit-item-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    color: var(--text-muted, #5a6b7b);
+    font-size: 0.9rem;
+}
+
+.patient-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+}
+
+.patient-columns .card {
+    margin-bottom: 0;
+}
+
+.patient-columns + .card {
+    margin-top: 18px;
+}
+
+.document-list li {
+    padding: 12px 14px;
+    border: 1px solid var(--border, #dde5df);
+    border-radius: 12px;
+    background: var(--surface, #fff);
+}
+
+.document-list h3 {
+    margin: 0 0 4px;
+    font-size: 1rem;
+}
+
+.document-meta {
+    color: var(--text-muted, #5a6b7b);
+    font-size: 0.88rem;
+    margin: 0 0 6px;
+}
+
+.document-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.document-list p {
+    margin: 4px 0;
+}
+
+.medicine-list {
+    margin: 6px 0 0;
+    padding-left: 20px;
+}
+
+.summary-followup {
+    font-weight: 600;
+    color: var(--primary, #215d4a);
+}
+
+.report-result {
+    white-space: pre-wrap;
+    margin: 6px 0 0;
+    padding: 10px;
+    border-radius: 10px;
+    background: var(--surface-muted, #f4f7f5);
+}
+
+.bills-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+}
+
+.bills-grid h3 {
+    margin: 0 0 8px;
+}
+
+@media (max-width: 900px) {
+    .patient-columns,
+    .bills-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .patient-shortcuts {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 520px) {
+    .patient-shortcuts {
+        grid-template-columns: 1fr;
+    }
+
+    .patient-welcome a {
+        width: 100%;
+        justify-content: center;
+    }
+}
+
+#next-visit-reference, #upcoming-visits li {
+    overflow-wrap: anywhere;
+}

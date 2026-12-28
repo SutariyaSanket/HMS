@@ -5,8 +5,43 @@ const invoiceListState = {
     total: 0,
     role: '',
     canManage: false,
-    paying: null
+    paying: null,
+    filters: {
+        status: '',
+        date: '',
+        paidDate: '',
+        appointmentId: ''
+    }
 };
+
+function invoiceReceiptFilename(invoice) {
+    return `receipt-${invoice.id}.txt`;
+}
+
+async function printInvoiceReceipt(invoice, button) {
+    setBusy(button, true, 'Preparing...');
+    try {
+        await printProtectedText(
+            `/invoices/${encodeURIComponent(invoice.id)}/receipt`,
+            'Payment receipt');
+    } catch (error) {
+        setMessage('invoices-message', error.message, 'error');
+    } finally {
+        setBusy(button, false);
+    }
+}
+
+async function downloadInvoiceReceipt(invoice, button) {
+    setBusy(button, true, 'Preparing...');
+    try {
+        const text = await apiText(`/invoices/${encodeURIComponent(invoice.id)}/receipt`);
+        downloadTextFile(invoiceReceiptFilename(invoice), text);
+    } catch (error) {
+        setMessage('invoices-message', error.message, 'error');
+    } finally {
+        setBusy(button, false);
+    }
+}
 
 function renderInvoiceRows(items) {
     const body = document.getElementById('invoices-rows');
@@ -35,9 +70,25 @@ function renderInvoiceRows(items) {
 
         const view = document.createElement('a');
         view.className = 'button secondary';
-        view.textContent = 'View / Print';
+        view.textContent = 'View bill';
         view.href = `/pages/invoice-print.html?id=${encodeURIComponent(invoice.id)}`;
         actionCell.append(view);
+
+        if (invoice.status === 'Paid') {
+            const print = document.createElement('button');
+            print.type = 'button';
+            print.className = 'button secondary';
+            print.textContent = 'Print receipt';
+            print.addEventListener('click', () => printInvoiceReceipt(invoice, print));
+            actionCell.append(print);
+
+            const download = document.createElement('button');
+            download.type = 'button';
+            download.className = 'button secondary';
+            download.textContent = 'Download receipt';
+            download.addEventListener('click', () => downloadInvoiceReceipt(invoice, download));
+            actionCell.append(download);
+        }
 
         if (invoiceListState.canManage && invoice.status === 'Unpaid') {
             const pay = document.createElement('button');
@@ -62,6 +113,15 @@ function renderInvoicePager(total, page, pageSize) {
     document.getElementById('invoices-next').disabled = page >= totalPages;
 }
 
+function syncInvoiceFiltersFromInputs() {
+    invoiceListState.filters.status = document.getElementById('invoice-status-filter').value;
+    invoiceListState.filters.paidDate = document.getElementById('payment-date-filter').value;
+    invoiceListState.filters.date = document.getElementById('invoice-date-filter').value;
+    invoiceListState.filters.appointmentId =
+        document.getElementById('invoice-appointment-filter').value.trim();
+    invoiceListState.page = 1;
+}
+
 async function loadInvoices(successMessage) {
     const table = document.getElementById('invoices-table');
     const pager = document.getElementById('invoices-pager');
@@ -75,6 +135,17 @@ async function loadInvoices(successMessage) {
             page: String(invoiceListState.page),
             pageSize: String(INVOICES_PAGE_SIZE)
         });
+        if (invoiceListState.filters.status) {
+            params.set('status', invoiceListState.filters.status);
+        }
+        if (invoiceListState.filters.date) {
+            params.set('date', invoiceListState.filters.date);
+        }
+        if (invoiceListState.filters.paidDate) params.set('paidDate', invoiceListState.filters.paidDate);
+        if (invoiceListState.filters.appointmentId) {
+            params.set('appointmentId', invoiceListState.filters.appointmentId);
+        }
+
         const result = await api.get(`/invoices?${params.toString()}`);
         invoiceListState.total = result.total;
 
@@ -125,20 +196,59 @@ async function confirmPay() {
     setBusy(button, true, 'Saving...');
 
     try {
-        await api.patch(`/invoices/${encodeURIComponent(invoice.id)}/pay`, { paymentMethod });
+        const paid = await api.patch(
+            `/invoices/${encodeURIComponent(invoice.id)}/pay`,
+            { paymentMethod });
         closePayPanel();
-        await loadInvoices('Invoice marked as paid.');
+        await loadInvoices(
+            paid?.status === 'Paid'
+                ? `Invoice paid by ${paid.paymentMethod || paymentMethod}. Receipt is ready.`
+                : 'Invoice payment recorded.');
     } catch (error) {
-        showFormError('pay-error', error.message);
+        if (error.status === 409 || error.status === 404) {
+            showFormError(
+                'pay-error',
+                `${error.message} The invoice list was refreshed; review the current status before retrying.`);
+            await loadInvoices();
+        } else {
+            showFormError('pay-error', error.message);
+        }
     } finally {
         setBusy(button, false);
     }
 }
 
+function initInvoiceFilterInputs() {
+    document.getElementById('invoice-status-filter').addEventListener('change', () => {
+        syncInvoiceFiltersFromInputs();
+        loadInvoices();
+    });
+    document.getElementById('invoice-date-filter').addEventListener('change', () => {
+        syncInvoiceFiltersFromInputs();
+        loadInvoices();
+    });
+    document.getElementById('invoice-appointment-filter').addEventListener('change', () => {
+        syncInvoiceFiltersFromInputs();
+        loadInvoices();
+    });
+    document.getElementById('payment-date-filter').addEventListener('change', () => {
+        syncInvoiceFiltersFromInputs();
+        loadInvoices();
+    });
+    document.getElementById('invoice-filter-clear').addEventListener('click', () => {
+        document.getElementById('invoice-status-filter').value = '';
+        document.getElementById('invoice-date-filter').value = '';
+        document.getElementById('payment-date-filter').value = '';
+        document.getElementById('invoice-appointment-filter').value = '';
+        syncInvoiceFiltersFromInputs();
+        loadInvoices();
+    });
+}
+
 async function initInvoicesPage() {
     const table = document.getElementById('invoices-table');
 
-    if (!table || !requireAuth()) {
+    if (!table || !(await requireAuth())) {
         return;
     }
 
@@ -154,10 +264,24 @@ async function initInvoicesPage() {
     invoiceListState.canManage = user.role === 'Admin' || user.role === 'Receptionist';
     document.getElementById('invoices-title').textContent =
         user.role === 'Patient' ? 'My invoices' : 'Invoices';
+    document.getElementById('invoices-subtitle').textContent =
+        'Unpaid bills and paid receipts. Bill date filters by the date the invoice was created.';
 
     if (invoiceListState.canManage) {
         document.getElementById('new-invoice-link').hidden = false;
     }
+
+    const params = new URLSearchParams(window.location.search);
+    invoiceListState.filters.status = params.get('status') || '';
+    invoiceListState.filters.paidDate = params.get('paidDate') || '';
+    document.getElementById('payment-date-filter').value = invoiceListState.filters.paidDate;
+    invoiceListState.filters.date = params.get('date') || '';
+    invoiceListState.filters.appointmentId = params.get('appointmentId') || '';
+    document.getElementById('invoice-status-filter').value = invoiceListState.filters.status;
+    document.getElementById('invoice-date-filter').value = invoiceListState.filters.date;
+    document.getElementById('invoice-appointment-filter').value = invoiceListState.filters.appointmentId;
+
+    initInvoiceFilterInputs();
 
     document.getElementById('invoices-prev').addEventListener('click', () => {
         if (invoiceListState.page > 1) {

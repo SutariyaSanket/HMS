@@ -5,6 +5,15 @@ namespace Hms.Api.Models;
 
 public class Appointment : BaseDocument
 {
+    public int Revision { get; set; }
+
+    [BsonIgnoreIfNull] public string? FollowUpOfId { get; set; }
+    [BsonIgnoreIfNull] public string? StatusChangedBy { get; set; }
+    [BsonIgnoreIfNull] public string? TokenKey { get; set; }
+    [BsonIgnoreIfNull] public Consultation? Consultation { get; set; }
+    [BsonIgnoreIfDefault] public bool RefundPending { get; set; }
+    [BsonIgnoreIfDefault] public bool PublicationPending { get; set; }
+
     [BsonElement("PatientId")]
     public string PatientId { get; set; } = string.Empty;
 

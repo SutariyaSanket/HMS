@@ -1,0 +1,220 @@
+/* Hospital branding on pages using the shared carousel. */
+.hospital-home,
+.login-page,
+.login-showcase,
+.patient-dashboard {
+    --navy: #073969;
+    --teal: #007e82;
+    --primary-dark: var(--navy);
+    --primary-strong: var(--teal);
+    --focus-ring: 0 0 0 4px #fff;
+}
+
+.login-showcase .home-link svg,
+:is(.site-header, .login-page, .hero) svg {
+    width: 1.25rem;
+    height: 1.25rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex-shrink: 0;
+}
+
+:is(.site-header, .hero) button {
+    display: grid;
+    place-items: center;
+    margin: 0;
+    padding: 0;
+    color: var(--navy);
+    background: transparent;
+}
+
+:is(.site-header, .hero) button:hover:not(:disabled) {
+    color: var(--teal);
+    background: #e8f8f7;
+}
+
+/* Reserve the tallest artwork's space across every transition. The wider
+   introductory banner ends just above the indicator row. */
+.hero {
+    position: relative;
+    isolation: isolate;
+    container-type: inline-size;
+    background: white;
+}
+
+.hero-track,
+.hero-slide,
+.hero-slide picture,
+.hero-slide a,
+.hero-slide img {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.hero-track {
+    position: relative;
+    height: auto;
+    aspect-ratio: 2;
+    touch-action: pan-y pinch-zoom;
+}
+
+.hero-slide {
+    position: absolute;
+    inset: 0;
+    opacity: 1;
+    transition: opacity .65s ease;
+}
+
+.hero-slide[inert] {
+    opacity: 0;
+    pointer-events: none;
+}
+
+.hero-slide a:focus-visible {
+    outline-offset: -5px;
+}
+
+.hero-slide img {
+    object-fit: contain;
+    object-position: center top;
+    user-select: none;
+}
+
+/* Match the arrow positions printed on banner 1 at every viewport width. */
+.arrows {
+    --size: max(2.25rem, 3.5cqw);
+    position: absolute;
+    top: 37.925cqw;
+    right: 1.76%;
+    display: flex;
+    gap: max(.32rem, .48cqw);
+    transform: translateY(-50%);
+}
+
+.arrows button {
+    width: var(--size);
+    height: var(--size);
+    border-radius: 15%;
+    color: var(--teal);
+    background: white;
+    box-shadow: 0 3px 14px #0039692b;
+}
+
+.arrows .next {
+    color: white;
+    background: var(--navy);
+}
+
+.arrows button:hover:not(:disabled) {
+    color: white;
+    background: var(--teal);
+}
+
+.arrows svg {
+    width: 52%;
+    height: 52%;
+    stroke-width: 3;
+}
+
+.hero-controls {
+    position: absolute;
+    left: 50%;
+    top: 92.65%;
+    transform: translate(-50%, -50%);
+    display: flex;
+    align-items: center;
+    width: max-content;
+    max-width: 96%;
+    padding: 0 .65rem 0 .25rem;
+    border-radius: 2rem;
+    background: #fffffff5;
+}
+
+.dots {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+}
+
+.dots button {
+    width: 1.65rem;
+    height: 2.5rem;
+}
+
+.dots button::before {
+    content: '';
+    width: .56rem;
+    height: .56rem;
+    border-radius: 1rem;
+    background: #748fa4;
+    transition: width .25s, background .25s;
+}
+
+.dots button[aria-current]::before {
+    width: 1.5rem;
+    background: var(--teal);
+}
+
+.hero-controls .playback {
+    flex: 0 0 2.5rem;
+    height: 2.5rem;
+    margin-right: .5rem;
+    border-radius: 50%;
+}
+
+.playback svg {
+    width: 1.12rem;
+    stroke-width: 3;
+}
+
+.playback .play {
+    fill: currentColor;
+}
+
+.playback.is-paused .pause,
+.playback:not(.is-paused) .play {
+    display: none;
+}
+
+@container (max-width: 1060px) {
+    .arrows {
+        gap: 0;
+        background: white;
+        border-radius: .45rem;
+    }
+
+    .arrows .previous {
+        border-radius: .45rem 0 0 .45rem;
+    }
+
+    .arrows .next {
+        border-radius: 0 .45rem .45rem 0;
+    }
+}
+
+@container (max-width: 660px) {
+    .hero-controls {
+        position: relative;
+        inset: auto;
+        transform: none;
+        margin: -.5rem auto 0;
+    }
+}
+
+@container (max-width: 370px) {
+    .arrows {
+        --size: 2rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hero *,
+    .hero *::before {
+        transition: none !important;
+    }
+}

@@ -14,7 +14,7 @@
         <div class="page-header">
             <div class="page-title">
                 <h1>Departments</h1>
-                <p class="page-subtitle muted">Manage hospital departments</p>
+                <p class="page-subtitle muted">Manage hospital departments, locations, fees and availability.</p>
             </div>
         </div>
 
@@ -25,12 +25,49 @@
                 <h2 id="department-form-title">New department</h2>
 
                 <form id="department-form" novalidate>
-                    <label for="department-name">Name</label>
-                    <input id="department-name" name="name" type="text" maxlength="120" required />
+                    <div class="field-row">
+                        <div>
+                            <label for="department-code">Code</label>
+                            <input id="department-code" name="code" type="text" maxlength="20" placeholder="e.g. CAR" />
+                        </div>
+                        <div>
+                            <label for="department-name">Name</label>
+                            <input id="department-name" name="name" type="text" maxlength="120" required />
+                        </div>
+                    </div>
 
                     <label for="department-description">Description</label>
                     <input id="department-description" name="description" type="text" maxlength="500" />
 
+                    <div class="field-row">
+                        <div>
+                            <label for="department-floor">Floor</label>
+                            <input id="department-floor" name="floor" type="text" maxlength="60" />
+                        </div>
+                        <div>
+                            <label for="department-rooms">Rooms</label>
+                            <input id="department-rooms" name="rooms" type="text" maxlength="120" />
+                        </div>
+                        <div>
+                            <label for="department-type">Type</label>
+                            <input id="department-type" name="type" type="text" maxlength="40" placeholder="e.g. OPD" />
+                        </div>
+                    </div>
+
+                    <div class="field-row">
+                        <div>
+                            <label for="department-fee">Consultation fee</label>
+                            <input id="department-fee" name="consultationFee" type="number" min="0" max="10000000" step="0.01" value="0" required />
+                        </div>
+                        <div>
+                            <label class="checkbox-label">
+                                <input id="department-active" name="isActive" type="checkbox" checked />
+                                Active
+                            </label>
+                        </div>
+                    </div>
+
+                    <p id="department-error" class="form-error" role="alert" hidden></p>
                     <div class="actions-row">
                         <button type="submit" class="button">Save department</button>
                         <button id="department-cancel" type="button" class="button secondary" hidden>Cancel</button>
@@ -47,8 +84,12 @@
                 <table id="departments-table" class="data-table" hidden>
                     <thead>
                         <tr>
+                            <th>Code</th>
                             <th>Name</th>
-                            <th>Description</th>
+                            <th>Type</th>
+                            <th>Location</th>
+                            <th>Fee</th>
+                            <th>Status</th>
                             <th>Actions</th>
                         </tr>
                     </thead>

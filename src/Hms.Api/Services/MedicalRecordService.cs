@@ -57,7 +57,9 @@ public class MedicalRecordService
 
         foreach (var record in records)
         {
-            items.Add(await ToRecordDtoAsync(record));
+            var dto = await ToRecordDtoAsync(record);
+            if (current.Role == Roles.Patient) dto.Notes = string.Empty;
+            items.Add(dto);
         }
 
         return new PagedResult<MedicalRecordDto>
@@ -277,6 +279,8 @@ public class MedicalRecordService
 
     private void EnsureCanAddClinicalData(Appointment appointment)
     {
+        if (appointment.Consultation != null)
+            throw ApiException.Conflict("Use the consultation draft or an attributable amendment.");
         if (appointment.Status == AppointmentStatuses.Completed)
         {
             return;
@@ -376,7 +380,7 @@ public class MedicalRecordService
         };
     }
 
-    private static PrescriptionItem ToPrescriptionItem(PrescriptionItemRequest item)
+    internal static PrescriptionItem ToPrescriptionItem(PrescriptionItemRequest item)
     {
         return new PrescriptionItem
         {

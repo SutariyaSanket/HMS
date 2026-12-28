@@ -16,12 +16,15 @@
                 <h1>Invoice</h1>
             </div>
             <div class="actions-row">
-                <button id="print-button" type="button" class="button">Print</button>
+                <button id="print-button" type="button" class="button">Print bill</button>
+                <button id="print-receipt" type="button" class="button secondary" hidden>Print receipt</button>
+                <button id="download-receipt" type="button" class="button secondary" hidden>Download receipt</button>
                 <a id="print-back" class="button secondary" href="/pages/invoices.html">Back to invoices</a>
             </div>
         </div>
 
         <p id="print-message" class="state no-print" role="status" hidden></p>
+        <p id="print-error" class="form-error no-print" role="alert" hidden></p>
 
         <article id="invoice-view" class="card print-card" hidden>
             <header class="print-header">

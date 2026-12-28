@@ -54,6 +54,14 @@
                 <label for="reason">Reason</label>
                 <textarea id="reason" name="reason" rows="2" maxlength="500" required></textarea>
 
+                <div id="follow-up-row" class="card-inner" hidden>
+                    <label class="checkbox-label">
+                        <input id="follow-up-booking" type="checkbox" checked />
+                        Link this booking as a follow-up to the previous visit
+                    </label>
+                    <p id="follow-up-note" class="muted"></p>
+                </div>
+
                 <p id="booking-error" class="form-error" role="alert" hidden></p>
 
                 <div class="actions-row">
